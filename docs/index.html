@@ -1,458 +1,555 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-default-lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VulnHunter4Ghidra — Hybrid High P-Code SSA &amp; angr VEX/Z3 Binary Vulnerability Workbench</title>
   <meta name="description" content="Hybrid High P-Code SSA &amp; angr VEX/Z3 binary taint analysis and CWE vulnerability scanner for Ghidra CodeBrowser and SARIF 2.1.0 DevSecOps CI/CD gates.">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f17' stroke='%2310b981' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%2338bdf8' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23f43f5e'/%3E%3Cpath d='M32 10v8M32 46v8M10 32h8M46 32h8' stroke='%2310b981' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='4' fill='%230a0d10' stroke='%2350fa7b' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%238be9fd' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='5.5' fill='%23ff5577'/%3E%3Cpath d='M32 10v8M32 46v8M10 32h8M46 32h8' stroke='%2350fa7b' stroke-width='3' stroke-linecap='square'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('pref-theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+        var p = new URLSearchParams(window.location.search).get('lang');
+        var l = p || localStorage.getItem('pref-lang') || 'en';
+        if (l !== 'zh' && l !== 'en') l = 'en';
+        document.documentElement.setAttribute('data-lang', l);
+      } catch (_) {}
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
-  <!-- overkazaf Ghidra Security Suite Navigation Bar -->
-  <div class="suite-bar" role="navigation" aria-label="overkazaf Ghidra Security Suite">
-    <div class="container suite-bar-inner">
-      <span class="suite-label" data-i18n="suite.bar">overkazaf · Ghidra Security Suite</span>
-      <div class="suite-links">
-        <a class="suite-link" href="https://overkazaf.github.io/D810G/">D810G</a>
-        <a class="suite-link" href="https://overkazaf.github.io/Structor4Ghidra/">Structor4Ghidra</a>
-        <a class="suite-link active" href="https://overkazaf.github.io/VulnHunter4Ghidra/" aria-current="page">VulnHunter4Ghidra</a>
-        <a class="suite-link" href="https://overkazaf.github.io/FuzzGen4Ghidra/">FuzzGen4Ghidra</a>
-        <a class="suite-link" href="https://overkazaf.github.io/Ponce4Ghidra/">Ponce4Ghidra</a>
-      </div>
-    </div>
-  </div>
-
-  <!-- Sticky Header -->
-  <header class="site-header">
-    <div class="container nav-inner">
-      <a class="brand" href="#top" aria-label="VulnHunter4Ghidra Home">
-        <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true">
-          <rect width="64" height="64" rx="14" fill="#111827" stroke="#10b981" stroke-width="2.5"></rect>
-          <circle cx="32" cy="32" r="15" fill="none" stroke="#38bdf8" stroke-width="3"></circle>
-          <circle cx="32" cy="32" r="5.5" fill="#f43f5e"></circle>
-          <path d="M32 10v8M32 46v8M10 32h8M46 32h8" stroke="#10b981" stroke-width="3" stroke-linecap="round"></path>
-        </svg>
-        <span>VulnHunter4Ghidra</span>
-        <span class="brand-tag">v2.0.0</span>
-      </a>
+<body id="top">
+  <!-- Sticky +5 // Terminal Header -->
+  <header class="p5-header">
+    <div class="p5-nav">
+      <a class="p5-logo" href="#top" aria-label="VulnHunter4Ghidra Home">VulnHunter4Ghidra</a>
 
       <nav aria-label="Primary navigation">
-        <ul class="nav-links">
-          <li><a href="#architecture" data-i18n="nav.architecture">Architecture</a></li>
-          <li><a href="#capabilities" data-i18n="nav.capabilities">Capabilities</a></li>
-          <li><a href="#cwe" data-i18n="nav.cwe">CWE Matrix</a></li>
-          <li><a href="#quickstart" data-i18n="nav.quickstart">Quick Start</a></li>
-          <li><a href="#benchmarks" data-i18n="nav.benchmarks">Benchmarks</a></li>
-          <li><a href="#suite" data-i18n="nav.suite">Ghidra Suite</a></li>
+        <ul class="p5-menu">
+          <li><a href="#arch">arch</a></li>
+          <li><a href="#pipeline">pipeline</a></li>
+          <li><a href="#features">features</a></li>
+          <li><a href="#quickstart">quickstart</a></li>
+          <li><a href="https://overkazaf.github.io/blogs/" target="_blank" rel="noopener noreferrer">blog</a></li>
         </ul>
       </nav>
 
-      <div class="nav-controls">
-        <button id="lang-toggle" class="ctrl-btn" type="button" aria-label="Switch language">中文</button>
-        <button id="theme-toggle" class="ctrl-btn" type="button" aria-label="Switch theme">☀ Light</button>
-        <a class="ctrl-btn" href="https://github.com/overkazaf/VulnHunter4Ghidra" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      <div class="p5-controls">
+        <button class="p5-ctrl-btn" type="button" data-action="toggle-lang" aria-label="Switch language">[中文]</button>
+        <button class="p5-ctrl-btn" type="button" data-action="toggle-theme" aria-label="Switch theme">[paper]</button>
+        <a class="p5-ctrl-btn" href="https://github.com/overkazaf/VulnHunter4Ghidra" target="_blank" rel="noopener noreferrer">[git ↗]</a>
+      </div>
+    </div>
+
+    <!-- Ghidra Security Suite Sub-bar -->
+    <div class="p5-subbar" role="navigation" aria-label="Ghidra Security Suite">
+      <div class="p5-subbar-inner">
+        <span class="p5-prompt" data-i18n="suite.bar">[ghidra-suite]</span>
+        <a href="https://overkazaf.github.io/D810G/">D810G</a>
+        <a href="https://overkazaf.github.io/Structor4Ghidra/">Structor4Ghidra</a>
+        <a class="current" href="https://overkazaf.github.io/VulnHunter4Ghidra/" aria-current="page">VulnHunter4Ghidra</a>
+        <a href="https://overkazaf.github.io/FuzzGen4Ghidra/">FuzzGen4Ghidra</a>
+        <a href="https://overkazaf.github.io/Ponce4Ghidra/">Ponce4Ghidra</a>
+        <span class="p5-dim">|</span>
+        <a href="https://overkazaf.github.io/overkazaf/">~/arsenal</a>
+        <a href="https://overkazaf.github.io/blogs/">~/blogs</a>
       </div>
     </div>
   </header>
 
-  <main id="top">
-    <!-- Hero Section -->
-    <section class="hero">
-      <div class="container hero-grid">
-        <div>
-          <div class="hero-eyebrow">
-            <span class="hero-eyebrow-dot" aria-hidden="true"></span>
-            <span data-i18n="hero.eyebrow">Ghidra 11.x Workbench · Headless SARIF 2.1.0 &amp; Docker CI Scanner</span>
-          </div>
+  <main class="p5-main">
+    <!-- Hero Terminal Window -->
+    <section class="p5-terminal" aria-label="VulnHunter4Ghidra terminal trace">
+      <div class="p5-term-bar">
+        <span class="p5-dot"></span><span class="p5-dot"></span><span class="p5-dot"></span>
+        <span class="p5-term-title">+5@research: ~/VulnHunter4Ghidra — High P-Code SSA ∩ angr VEX/Z3 Verifier</span>
+        <span class="p5-term-status">[v2.0.0 · SSA ∩ VEX · Z3]</span>
+      </div>
+      <div class="p5-term-body">
+        <div class="p5-line">
+          <span class="p5-prompt">+5@research</span>:<span class="p5-path">~/VulnHunter4Ghidra</span>$ <span class="p5-cmd">vulnhunter --version</span>
+        </div>
+        <h1>VulnHunter4Ghidra</h1>
+        <p class="p5-out" style="margin-bottom: 12px;" data-i18n="hero.subtitle">
+          Hybrid High P-Code SSA &amp; angr VEX/Z3 vulnerability detection and taint analysis workbench for native binaries (ELF, PE, Mach-O, Android JNI .so, and stripped firmware) — interactively in Ghidra or headlessly in DevSecOps CI/CD gates.
+        </p>
 
-          <div class="hero-title-row">
-            <svg class="hero-logo" width="60" height="60" viewBox="0 0 64 64" aria-hidden="true">
-              <rect width="64" height="64" rx="16" fill="#0f172a" stroke="#10b981" stroke-width="2.5"></rect>
-              <circle cx="32" cy="32" r="16" fill="none" stroke="#38bdf8" stroke-width="3"></circle>
-              <circle cx="32" cy="32" r="6" fill="#f43f5e"></circle>
-              <path d="M32 9v8M32 47v8M9 32h8M47 32h8" stroke="#10b981" stroke-width="3" stroke-linecap="round"></path>
-            </svg>
-            <h1>VulnHunter4Ghidra</h1>
-          </div>
+        <div class="p5-tags" style="margin-bottom: 16px;" aria-label="Project metadata">
+          <span class="p5-tag">high-pcode-ssa</span>
+          <span class="p5-tag">angr-vex</span>
+          <span class="p5-tag">bounded-z3-smt</span>
+          <span class="p5-tag">sarif-2.1.0</span>
+          <span class="p5-tag">7-cwe-detectors</span>
+          <span class="p5-tag">baseline-gate</span>
+          <span class="p5-tag">apache-2.0</span>
+        </div>
 
-          <p class="hero-subtitle" data-i18n="hero.subtitle">
-            Hybrid High P-Code SSA &amp; angr VEX/Z3 vulnerability detection and taint analysis workbench for native binaries (ELF, PE, Mach-O, Android JNI .so, and stripped firmware) — interactively in Ghidra or headlessly in DevSecOps CI/CD gates.
-          </p>
+        <div class="p5-line">
+          <span class="p5-prompt">+5@research</span>:<span class="p5-path">~/VulnHunter4Ghidra</span>$ <span class="p5-cmd">vulnhunter report ./firmware.elf --rules rules/embedded_iot.toml --depth 8 --verify --format sarif -o out.sarif</span>
+        </div>
+        <div class="p5-line p5-out">[*] Dual-IR align   : PIE base=0x00100000 · stdio HMAC pipe ready · 428 funcs lifted (HighFunction SSA + VEX IRSB)</div>
+        <div class="p5-line p5-out">[~] SSA ∩ VEX trace : <span class="p5-path">recv@0x101420</span> -&gt; <span class="p5-warn">snprintf@0x101468 [rsp-0x48]</span> -&gt; <span class="p5-err">jmp system@0x1014a4</span> (-O2 tail-call jumpout)</div>
+        <div class="p5-line"><span class="p5-hl">[+] Z3 feasibility  :</span> <span class="p5-hl">SAT</span> <span class="p5-out">(bv_len == 0x108 &gt; stack_buf[64] &and; rodata_const == false) -&gt; verified=true [HYBRID 0.98]</span></div>
+        <div class="p5-line"><span class="p5-warn">[!] SARIF 2.1.0     :</span> <span class="p5-err">CWE-78 (CRITICAL)</span> &amp; <span class="p5-err">CWE-416 (CRITICAL)</span> <span class="p5-out">emitted · --baseline diff: +2 regressions</span> <span class="p5-cursor" aria-hidden="true"></span></div>
 
-          <div class="badge-row" aria-label="Project metadata">
-            <span class="pill-badge emerald">High P-Code SSA + angr VEX</span>
-            <span class="pill-badge accent">Bounded Z3 Verifier</span>
-            <span class="pill-badge ember">SARIF 2.1.0 + --baseline</span>
-            <span class="pill-badge violet">Apache 2.0</span>
-          </div>
+        <div class="p5-actions">
+          <a class="p5-btn p5-btn-primary" href="#quickstart" data-i18n="hero.cta.quickstart">$ ./quickstart</a>
+          <a class="p5-btn" href="#arch" data-i18n="hero.cta.arch">./arch_topology</a>
+          <a class="p5-btn" href="#features" data-i18n="hero.cta.cwe">./7_cwe_matrix</a>
+          <a class="p5-btn" href="https://github.com/overkazaf/VulnHunter4Ghidra" target="_blank" rel="noopener noreferrer" data-i18n="hero.cta.github">git clone ↗</a>
+        </div>
+      </div>
+    </section>
 
-          <div class="cta-row">
-            <a class="btn btn-primary" href="#quickstart" data-i18n="hero.cta.quickstart">Quick Start &amp; CLI</a>
-            <a class="btn btn-secondary" href="#architecture" data-i18n="hero.cta.arch">Explore Architecture</a>
-            <a class="btn btn-secondary" href="https://github.com/overkazaf/VulnHunter4Ghidra" target="_blank" rel="noopener noreferrer" data-i18n="hero.cta.github">View on GitHub</a>
-          </div>
+    <!-- Verified Telemetry Strip -->
+    <section class="p5-metrics" aria-label="Verified 7-CWE Benchmark Telemetry">
+      <div class="p5-metric">
+        <div class="p5-metric-val">100.0%</div>
+        <div class="p5-metric-label" data-i18n="hero.kpi.f1">Precision, Recall &amp; F1 across 7 CWE classes at both -O0 &amp; -O2</div>
+      </div>
+      <div class="p5-metric">
+        <div class="p5-metric-val">Dual-IR</div>
+        <div class="p5-metric-label" data-i18n="hero.kpi.ir">Ghidra HighFunction SSA + Python angr VEX [HYBRID] fusion</div>
+      </div>
+      <div class="p5-metric">
+        <div class="p5-metric-val">20+ CPUs</div>
+        <div class="p5-metric-label" data-i18n="hero.kpi.arch">x86_64, ARM64, MIPS, PPC, RISC-V &amp; offline SLEIGH MCUs</div>
+      </div>
+      <div class="p5-metric">
+        <div class="p5-metric-val">71 Tests</div>
+        <div class="p5-metric-label" data-i18n="hero.kpi.tests">Unit, authenticated stdio IPC, Z3, SARIF &amp; compiled binary tests</div>
+      </div>
+    </section>
 
-          <div class="code-panel hero-install">
-            <div class="code-header">
-              <span class="code-title" data-i18n="hero.install.label">Quick Install &amp; SARIF Scan</span>
-              <button class="copy-btn" type="button" data-copy-target="cmd-hero-install" data-i18n="code.copy">Copy</button>
-            </div>
-            <pre><code id="cmd-hero-install">git clone https://github.com/overkazaf/VulnHunter4Ghidra.git &amp;&amp; cd VulnHunter4Ghidra
+    <!-- Quick Install & SARIF Scan -->
+    <div class="p5-code">
+      <div class="p5-code-head">
+        <span class="p5-code-head-left">
+          <span class="p5-dot"></span><span class="p5-dot"></span><span class="p5-dot"></span>
+          <span class="p5-code-lang" data-i18n="hero.install.label">bash // quick install &amp; z3-verified sarif scan</span>
+        </span>
+        <button class="p5-copy" type="button">[copy]</button>
+      </div>
+      <pre><code>git clone https://github.com/overkazaf/VulnHunter4Ghidra.git &amp;&amp; cd VulnHunter4Ghidra
 python3 -m venv .venv &amp;&amp; source .venv/bin/activate &amp;&amp; pip install -e .
 vulnhunter report ./target_binary --verify --format sarif -o vulnhunter.sarif</code></pre>
-          </div>
-        </div>
+    </div>
 
-        <aside class="hero-card" aria-label="Verified benchmark highlights">
-          <div class="hero-card-bar">
-            <span class="window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-            <span data-i18n="hero.card.title">Verified 7-CWE Benchmark Telemetry</span>
-          </div>
-          <div class="kpi-grid">
-            <div class="kpi-item">
-              <div class="kpi-value"><span class="kpi-emerald">100.0%</span></div>
-              <div class="kpi-label" data-i18n="hero.kpi.f1">Precision, Recall &amp; F1 across 7 CWE classes at both -O0 &amp; -O2</div>
-            </div>
-            <div class="kpi-item">
-              <div class="kpi-value"><span class="kpi-accent">Dual-IR</span></div>
-              <div class="kpi-label" data-i18n="hero.kpi.ir">Ghidra HighFunction SSA + Python angr VEX [HYBRID] fusion</div>
-            </div>
-            <div class="kpi-item">
-              <div class="kpi-value"><span class="kpi-ember">20+ CPUs</span></div>
-              <div class="kpi-label" data-i18n="hero.kpi.arch">x86_64, ARM64, MIPS, PPC, RISC-V &amp; offline SLEIGH MCUs</div>
-            </div>
-            <div class="kpi-item">
-              <div class="kpi-value"><span class="kpi-emerald">71 Tests</span></div>
-              <div class="kpi-label" data-i18n="hero.kpi.tests">Unit, authenticated stdio IPC, Z3, SARIF &amp; compiled binary tests</div>
-            </div>
-          </div>
-        </aside>
+    <!-- SECTION 1: ./arch -->
+    <section id="arch" class="p5-section p5-prose">
+      <h2 data-i18n="arch.title">Hybrid Dual-Engine Architecture</h2>
+      <div class="p5-meta" data-i18n="arch.kicker">Java 21 HighFunction SSA &harr; Session-Token-Authenticated stdio JSON-Line Pipe &harr; Python angr VEX + Z3</div>
+      <p data-i18n="arch.lead">
+        Two cooperating analysis runtimes connected over an isolated, 128-bit session-token-authenticated stdio JSON-line pipe — eliminating TCP port collisions, socket exposure, and PIE base mismatches.
+      </p>
+
+      <div class="p5-diagram">
+        <svg class="p5-svg" viewBox="0 0 1100 314" role="img" aria-label="VulnHunter4Ghidra Hybrid Dual-Engine Pipeline">
+          <!-- Stage 1 -->
+          <text x="18" y="24" class="svg-stage">STAGE 1 // INPUTS &amp; RULES</text>
+          <rect x="16" y="38" width="214" height="100" rx="4" class="svg-box-cyan"></rect>
+          <text x="30" y="64" class="svg-title">Binary Artifacts</text>
+          <text x="30" y="86" class="svg-sub">› ELF / PE / Mach-O / .dylib</text>
+          <text x="30" y="104" class="svg-sub">› Android JNI .so libraries</text>
+          <text x="30" y="122" class="svg-sub">› Stripped / Raw MCU firmware</text>
+
+          <rect x="16" y="152" width="214" height="102" rx="4" class="svg-box-orange"></rect>
+          <text x="30" y="178" class="svg-title">RuleRegistry (.toml)</text>
+          <text x="30" y="200" class="svg-sub">› rules/embedded_iot.toml</text>
+          <text x="30" y="218" class="svg-sub">› Custom Source/Sink/Sanitizer</text>
+          <text x="30" y="236" class="svg-sub">› Mach-O / PLT / *_chk norm</text>
+
+          <!-- Arrows 1 -> 2 -->
+          <line x1="230" y1="88" x2="274" y2="88" class="svg-arrow"></line>
+          <polygon points="274,82 286,88 274,94" class="svg-arrow-head"></polygon>
+          <line x1="230" y1="203" x2="274" y2="203" class="svg-arrow"></line>
+          <polygon points="274,197 286,203 274,209" class="svg-arrow-head"></polygon>
+
+          <!-- Stage 2 -->
+          <text x="290" y="24" class="svg-stage">STAGE 2 // DUAL-IR EXTRACTION</text>
+          <rect x="286" y="38" width="248" height="92" rx="4" class="svg-box-green"></rect>
+          <text x="302" y="64" class="svg-title">Ghidra High P-Code SSA</text>
+          <text x="302" y="84" class="svg-sub">PCodeTaintAnalyzer (Java 21)</text>
+          <text x="302" y="102" class="svg-sub">Phi def-use · Zero-Python offline</text>
+
+          <rect x="286" y="138" width="248" height="24" rx="3" class="svg-box-orange"></rect>
+          <text x="298" y="154" class="svg-sub">⇄ Authenticated stdio JSON-Line Pipe</text>
+
+          <rect x="286" y="170" width="248" height="84" rx="4" class="svg-box-cyan"></rect>
+          <text x="302" y="196" class="svg-title">Python angr VEX Engine</text>
+          <text x="302" y="216" class="svg-sub">PIE imageBase sync · Cached CFGFast</text>
+          <text x="302" y="234" class="svg-sub">-O2 tail-call jumpout modeling</text>
+
+          <!-- Arrows 2 -> 3 -->
+          <line x1="534" y1="84" x2="574" y2="134" class="svg-arrow"></line>
+          <line x1="534" y1="212" x2="574" y2="158" class="svg-arrow"></line>
+          <polygon points="571,139 584,146 571,153" class="svg-arrow-head"></polygon>
+
+          <!-- Stage 3 -->
+          <text x="588" y="24" class="svg-stage">STAGE 3 // TAINT, STATE &amp; Z3</text>
+          <rect x="584" y="38" width="238" height="216" rx="4" class="svg-box"></rect>
+          <text x="600" y="66" class="svg-title">Semantic Analyzers</text>
+          <rect x="598" y="80" width="210" height="36" rx="3" class="svg-box-cyan"></rect>
+          <text x="610" y="102" class="svg-title">Unified sp/bp Taint</text>
+          <rect x="598" y="124" width="210" height="36" rx="3" class="svg-box"></rect>
+          <text x="610" y="146" class="svg-title">Lifecycle State Machines</text>
+          <rect x="598" y="168" width="210" height="36" rx="3" class="svg-box-orange"></rect>
+          <text x="610" y="190" class="svg-title">Z3 Feasibility Verifier</text>
+          <rect x="598" y="212" width="210" height="30" rx="3" class="svg-box-green"></rect>
+          <text x="610" y="231" class="svg-title">[HYBRID] Fusion Merger</text>
+
+          <!-- Arrow 3 -> 4 -->
+          <line x1="822" y1="146" x2="862" y2="146" class="svg-arrow"></line>
+          <polygon points="862,140 874,146 862,152" class="svg-arrow-head"></polygon>
+
+          <!-- Stage 4 -->
+          <text x="878" y="24" class="svg-stage">STAGE 4 // TRIAGE &amp; CI GATE</text>
+          <rect x="874" y="38" width="210" height="100" rx="4" class="svg-box-green"></rect>
+          <text x="890" y="64" class="svg-title">Ghidra Workbench</text>
+          <text x="890" y="84" class="svg-sub">3-color Listing &amp; Decomp slice</text>
+          <text x="890" y="102" class="svg-sub">Taint Path hop tree navigation</text>
+          <text x="890" y="120" class="svg-sub">.gpr Bookmark triage state</text>
+
+          <rect x="874" y="152" width="210" height="102" rx="4" class="svg-box-orange"></rect>
+          <text x="890" y="178" class="svg-title">DevSecOps SARIF 2.1.0</text>
+          <text x="890" y="198" class="svg-sub">vulnhunter CLI &amp; Docker</text>
+          <text x="890" y="216" class="svg-sub">--baseline SHA-256 diff gate</text>
+          <text x="890" y="234" class="svg-sub">GitHub Security / DefectDojo</text>
+
+          <text x="16" y="290" class="svg-dim">// fd 1 -&gt; stderr native stdout isolation prevents VEX/Z3 C libraries from corrupting JSON-line RPC frames</text>
+        </svg>
+      </div>
+
+      <!-- [启发时刻] / [INSIGHT] Callout -->
+      <div class="p5-insight">
+        <div class="p5-insight-head">
+          <span class="p5-insight-tag" data-i18n="insight.tag">[INSIGHT]</span>
+          <span class="p5-insight-title" data-i18n="insight.title">Why CFG-only binary scanners drown in false positives — and miss -O2 bugs</span>
+        </div>
+        <p style="margin-bottom: 0;" data-i18n="insight.body">
+          Naive call-graph heuristics flag every system("/bin/sh -c ...") backed by a hardcoded .rodata literal, yet miss true -O2 vulnerabilities where clang/gcc lowers the terminal sink call into an unconditional jmp/b tail-call jumpout. Intersecting Ghidra’s type-rich HighFunction SSA with angr VEX + bounded Z3 path satisfiability (SSA ∩ VEX) models tail-call jumpouts as first-class call edges while pruning .rodata constants, p = NULL reassignments, and unsat dead branches — achieving 100.0% F1 at both -O0 and -O2.
+        </p>
       </div>
     </section>
 
-    <!-- Architecture Pipeline Section -->
-    <section id="architecture" class="section">
-      <div class="container">
-        <div class="section-header">
-          <span class="section-kicker" data-i18n="arch.kicker">Hybrid Dual-Engine Topology</span>
-          <h2 data-i18n="arch.title">Architecture &amp; 5-Stage Analysis Pipeline</h2>
-          <p class="section-lead" data-i18n="arch.lead">
-            Two cooperating analysis runtimes connected over an isolated, 128-bit session-token-authenticated stdio JSON-line pipe — eliminating TCP port collisions, socket exposure, and PIE base mismatches.
-          </p>
+    <!-- SECTION 2: ./pipeline -->
+    <section id="pipeline" class="p5-section p5-prose">
+      <h2 data-i18n="pipe.title">5-Stage Analysis &amp; Z3 Verification Pipeline</h2>
+      <div class="p5-meta" data-i18n="pipe.kicker">PIE Base Sync -&gt; Dual-IR Lift -&gt; Stateful Taint -&gt; Bounded Z3 Proof -&gt; SARIF 2.1.0</div>
+
+      <div class="p5-grid" style="margin-bottom: 22px;">
+        <article class="p5-entry">
+          <div>
+            <span class="p5-entry-kicker">STAGE 01</span>
+            <div class="p5-entry-head"><div class="p5-entry-title" data-i18n="pipe.s1.t">Align &amp; Normalize</div></div>
+            <p class="p5-entry-body" data-i18n="pipe.s1.d">Sync Ghidra PIE imageBase to angr, resolve Mach-O/PLT thunks, strip *_chk wrappers, and load .toml rule packs.</p>
+          </div>
+        </article>
+
+        <article class="p5-entry">
+          <div>
+            <span class="p5-entry-kicker">STAGE 02</span>
+            <div class="p5-entry-head"><div class="p5-entry-title" data-i18n="pipe.s2.t">Dual-IR Extraction</div></div>
+            <p class="p5-entry-body" data-i18n="pipe.s2.d">Decompile functions to HighFunction SSA in Java while building single-pass cached CFGFast + VEX IRSBs in Python.</p>
+          </div>
+        </article>
+
+        <article class="p5-entry">
+          <div>
+            <span class="p5-entry-kicker">STAGE 03</span>
+            <div class="p5-entry-head"><div class="p5-entry-title" data-i18n="pipe.s3.t">Taint &amp; Lifecycle</div></div>
+            <p class="p5-entry-body" data-i18n="pipe.s3.d">Propagate register/stack/interproc taint, suppress .rodata constants, and step UAF/Double-Free/NULL state machines.</p>
+          </div>
+        </article>
+
+        <article class="p5-entry">
+          <div>
+            <span class="p5-entry-kicker">STAGE 04</span>
+            <div class="p5-entry-head"><div class="p5-entry-title" data-i18n="pipe.s4.t">Z3 &amp; Hybrid Fusion</div></div>
+            <p class="p5-entry-body" data-i18n="pipe.s4.d">Prune dead unsat paths with bounded Z3 symbolic execution and boost findings confirmed by both SSA and VEX.</p>
+          </div>
+        </article>
+
+        <article class="p5-entry">
+          <div>
+            <span class="p5-entry-kicker">STAGE 05</span>
+            <div class="p5-entry-head"><div class="p5-entry-title" data-i18n="pipe.s5.t">Triage &amp; CI Gate</div></div>
+            <p class="p5-entry-body" data-i18n="pipe.s5.d">Highlight 3-color slices in Ghidra, save .gpr Bookmarks, or emit SARIF 2.1.0 gated against --baseline fingerprints.</p>
+          </div>
+        </article>
+      </div>
+
+      <!-- Sample Z3-Verified SARIF Finding Trace -->
+      <div class="p5-code">
+        <div class="p5-code-head">
+          <span class="p5-code-head-left">
+            <span class="p5-dot"></span><span class="p5-dot"></span><span class="p5-dot"></span>
+            <span class="p5-code-lang">json // sarif 2.1.0 codeFlows &amp; z3 feasibility proof</span>
+          </span>
+          <button class="p5-copy" type="button">[copy]</button>
         </div>
-
-        <div class="arch-card">
-          <svg class="arch-svg" viewBox="0 0 1100 320" role="img" aria-label="VulnHunter4Ghidra Hybrid Dual-Engine Pipeline">
-            <!-- Stage 1 -->
-            <text x="18" y="26" class="arch-stage">STAGE 1 · INPUTS &amp; RULES</text>
-            <rect x="16" y="40" width="214" height="100" rx="10" class="arch-node-accent"></rect>
-            <text x="30" y="66" class="arch-title">Binary Artifacts</text>
-            <text x="30" y="88" class="arch-sub">• ELF / PE / Mach-O / .dylib</text>
-            <text x="30" y="106" class="arch-sub">• Android JNI .so libraries</text>
-            <text x="30" y="124" class="arch-sub">• Stripped / Raw MCU firmware</text>
-
-            <rect x="16" y="154" width="214" height="102" rx="10" class="arch-node-violet"></rect>
-            <text x="30" y="180" class="arch-title">RuleRegistry (.toml)</text>
-            <text x="30" y="202" class="arch-sub">• rules/embedded_iot.toml</text>
-            <text x="30" y="220" class="arch-sub">• Custom Source/Sink/Sanitizer</text>
-            <text x="30" y="238" class="arch-sub">• Mach-O / PLT / *_chk norm</text>
-
-            <!-- Arrows 1 -> 2 -->
-            <line x1="230" y1="90" x2="274" y2="90" class="arch-arrow"></line>
-            <polygon points="274,84 286,90 274,96" class="arch-arrow-head"></polygon>
-            <line x1="230" y1="205" x2="274" y2="205" class="arch-arrow"></line>
-            <polygon points="274,199 286,205 274,211" class="arch-arrow-head"></polygon>
-
-            <!-- Stage 2 -->
-            <text x="290" y="26" class="arch-stage">STAGE 2 · DUAL-IR EXTRACTION</text>
-            <rect x="286" y="40" width="248" height="92" rx="10" class="arch-node-emerald"></rect>
-            <text x="302" y="66" class="arch-title">Ghidra High P-Code SSA</text>
-            <text x="302" y="86" class="arch-sub">PCodeTaintAnalyzer (Java 21)</text>
-            <text x="302" y="104" class="arch-sub">Phi def-use · Zero-Python offline</text>
-
-            <rect x="286" y="140" width="248" height="24" rx="6" class="arch-node-ember"></rect>
-            <text x="300" y="156" class="arch-sub">⇄ Authenticated stdio JSON-Line Pipe</text>
-
-            <rect x="286" y="172" width="248" height="84" rx="10" class="arch-node-accent"></rect>
-            <text x="302" y="198" class="arch-title">Python angr VEX Engine</text>
-            <text x="302" y="218" class="arch-sub">PIE imageBase sync · Cached CFGFast</text>
-            <text x="302" y="236" class="arch-sub">-O2 tail-call jumpout modeling</text>
-
-            <!-- Arrows 2 -> 3 -->
-            <line x1="534" y1="86" x2="574" y2="136" class="arch-arrow"></line>
-            <line x1="534" y1="214" x2="574" y2="160" class="arch-arrow"></line>
-            <polygon points="571,141 584,148 571,155" class="arch-arrow-head"></polygon>
-
-            <!-- Stage 3 -->
-            <text x="588" y="26" class="arch-stage">STAGE 3 · TAINT, STATE &amp; Z3</text>
-            <rect x="584" y="40" width="238" height="216" rx="12" class="arch-node-bg"></rect>
-            <text x="600" y="68" class="arch-title">Semantic Analyzers</text>
-            <rect x="598" y="82" width="210" height="36" rx="6" class="arch-node-accent"></rect>
-            <text x="610" y="104" class="arch-title">Unified sp/bp Taint</text>
-            <rect x="598" y="126" width="210" height="36" rx="6" class="arch-node-violet"></rect>
-            <text x="610" y="148" class="arch-title">Lifecycle State Machines</text>
-            <rect x="598" y="170" width="210" height="36" rx="6" class="arch-node-ember"></rect>
-            <text x="610" y="192" class="arch-title">Z3 Feasibility Verifier</text>
-            <rect x="598" y="214" width="210" height="30" rx="6" class="arch-node-emerald"></rect>
-            <text x="610" y="233" class="arch-title">[HYBRID] Fusion Merger</text>
-
-            <!-- Arrow 3 -> 4 -->
-            <line x1="822" y1="148" x2="862" y2="148" class="arch-arrow"></line>
-            <polygon points="862,142 874,148 862,154" class="arch-arrow-head"></polygon>
-
-            <!-- Stage 4 -->
-            <text x="878" y="26" class="arch-stage">STAGE 4 · TRIAGE &amp; CI GATE</text>
-            <rect x="874" y="40" width="210" height="100" rx="10" class="arch-node-emerald"></rect>
-            <text x="890" y="66" class="arch-title">Ghidra Workbench</text>
-            <text x="890" y="86" class="arch-sub">3-color Listing &amp; Decomp slice</text>
-            <text x="890" y="104" class="arch-sub">Taint Path hop tree navigation</text>
-            <text x="890" y="122" class="arch-sub">.gpr Bookmark triage state</text>
-
-            <rect x="874" y="154" width="210" height="102" rx="10" class="arch-node-ember"></rect>
-            <text x="890" y="180" class="arch-title">DevSecOps SARIF 2.1.0</text>
-            <text x="890" y="200" class="arch-sub">vulnhunter CLI &amp; Docker</text>
-            <text x="890" y="218" class="arch-sub">--baseline SHA-256 diff gate</text>
-            <text x="890" y="236" class="arch-sub">GitHub Security / DefectDojo</text>
-
-            <text x="16" y="294" class="arch-sub">fd 1 → stderr native stdout isolation prevents VEX/Z3 C libraries from corrupting JSON-line RPC frames</text>
-          </svg>
-        </div>
-
-        <div class="pipe-grid">
-          <div class="pipe-card">
-            <div class="pipe-num">STAGE 01</div>
-            <h4 data-i18n="pipe.s1.t">Align &amp; Normalize</h4>
-            <p data-i18n="pipe.s1.d">Sync Ghidra PIE imageBase to angr, resolve Mach-O/PLT thunks, strip *_chk wrappers, and load .toml rule packs.</p>
-          </div>
-          <div class="pipe-card emerald">
-            <div class="pipe-num">STAGE 02</div>
-            <h4 data-i18n="pipe.s2.t">Dual-IR Extraction</h4>
-            <p data-i18n="pipe.s2.d">Decompile functions to HighFunction SSA in Java while building single-pass cached CFGFast + VEX IRSBs in Python.</p>
-          </div>
-          <div class="pipe-card violet">
-            <div class="pipe-num">STAGE 03</div>
-            <h4 data-i18n="pipe.s3.t">Taint &amp; Lifecycle</h4>
-            <p data-i18n="pipe.s3.d">Propagate register/stack/interproc taint, suppress .rodata constants, and step UAF/Double-Free/NULL state machines.</p>
-          </div>
-          <div class="pipe-card rose">
-            <div class="pipe-num">STAGE 04</div>
-            <h4 data-i18n="pipe.s4.t">Z3 &amp; Hybrid Fusion</h4>
-            <p data-i18n="pipe.s4.d">Prune dead unsat paths with bounded Z3 symbolic execution and boost findings confirmed by both SSA and VEX.</p>
-          </div>
-          <div class="pipe-card ember">
-            <div class="pipe-num">STAGE 05</div>
-            <h4 data-i18n="pipe.s5.t">Triage &amp; CI Gate</h4>
-            <p data-i18n="pipe.s5.d">Highlight 3-color slices in Ghidra, save .gpr Bookmarks, or emit SARIF 2.1.0 gated against --baseline fingerprints.</p>
-          </div>
-        </div>
+        <pre><code>{
+  <span class="tok-type">"ruleId"</span>: <span class="tok-fn">"CWE-78"</span>,
+  <span class="tok-type">"level"</span>: <span class="tok-kw">"error"</span>,
+  <span class="tok-type">"properties"</span>: {
+    <span class="tok-type">"engine"</span>: <span class="tok-hl">"HYBRID (HighFunction_SSA + angr_VEX)"</span>,
+    <span class="tok-type">"verified"</span>: <span class="tok-num">true</span>,
+    <span class="tok-type">"confidence"</span>: <span class="tok-num">0.98</span>,
+    <span class="tok-type">"z3_witness"</span>: <span class="tok-fn">"recv_buf[0..15] = '; /bin/id #' (SAT, 42 ms)"</span>
+  },
+  <span class="tok-type">"codeFlows"</span>: [
+    <span class="tok-cm">/* SOURCE -> PATH (rsp-0x48 unified frame) -> SINK (-O2 jmp tail-call) */</span>
+    { <span class="tok-type">"step"</span>: <span class="tok-num">1</span>, <span class="tok-type">"addr"</span>: <span class="tok-num">"0x00101420"</span>, <span class="tok-type">"role"</span>: <span class="tok-fn">"SOURCE"</span>, <span class="tok-type">"op"</span>: <span class="tok-fn">"CALL recv(fd, rsp-0x88, 0x80, 0)"</span> },
+    { <span class="tok-type">"step"</span>: <span class="tok-num">2</span>, <span class="tok-type">"addr"</span>: <span class="tok-num">"0x00101468"</span>, <span class="tok-type">"role"</span>: <span class="tok-fn">"PROPAGATE"</span>, <span class="tok-type">"op"</span>: <span class="tok-fn">"CALL snprintf(rsp-0x48, 0x40, fmt, rsp-0x88)"</span> },
+    { <span class="tok-type">"step"</span>: <span class="tok-num">3</span>, <span class="tok-type">"addr"</span>: <span class="tok-num">"0x001014a4"</span>, <span class="tok-type">"role"</span>: <span class="tok-kw">"SINK"</span>, <span class="tok-type">"op"</span>: <span class="tok-hl">"JMP system (rdi = tainted rsp-0x48)"</span> }
+  ]
+}</code></pre>
       </div>
     </section>
 
-    <!-- Capability Cards Section -->
-    <section id="capabilities" class="section section-alt">
-      <div class="container">
-        <div class="section-header">
-          <span class="section-kicker" data-i18n="cap.kicker">Technical Differentiators</span>
-          <h2 data-i18n="cap.title">Six Core Security Engineering Capabilities</h2>
-          <p class="section-lead" data-i18n="cap.lead">
-            Purpose-built to eliminate CFG-only false-positive floods, PIE address skew, -O2 tail-call blindness, and legacy alert fatigue.
-          </p>
-        </div>
+    <!-- SECTION 3: ./features (6 Capabilities, 7-CWE Matrix, Tool Comparison & Scorecard) -->
+    <section id="features" class="p5-section p5-prose">
+      <h2 data-i18n="cap.title">Six Core Security Engineering Capabilities</h2>
+      <div class="p5-meta" data-i18n="cap.kicker">Technical Differentiators · 7-CWE Semantic Detectors · Multi-Optimization Scorecard</div>
+      <p data-i18n="cap.lead">
+        Purpose-built to eliminate CFG-only false-positive floods, PIE address skew, -O2 tail-call blindness, and legacy alert fatigue.
+      </p>
 
-        <div class="cap-grid">
-          <div class="card">
-            <div class="cap-top">
-              <span class="cap-tag emerald">HYBRID IR</span>
-              <span class="cap-metric">SSA ∩ VEX Fusion</span>
-            </div>
-            <h3 data-i18n="cap.c1.t">Dual-Engine Cross-Verification</h3>
-            <p data-i18n="cap.c1.d">Combines Ghidra's type-rich HighFunction SSA with angr VEX + Z3. Even on raw MCU ROM dumps without ELF/PE headers or offline hosts, P-Code SSA Only mode works out of the box.</p>
+      <div class="p5-grid" style="margin-bottom: 28px;">
+        <article class="p5-entry">
+          <div>
+            <span class="p5-entry-kicker">HYBRID IR // SSA ∩ VEX</span>
+            <div class="p5-entry-head"><div class="p5-entry-title" data-i18n="cap.c1.t">Dual-Engine Cross-Verification</div></div>
+            <p class="p5-entry-body" data-i18n="cap.c1.d">Combines Ghidra's type-rich HighFunction SSA with angr VEX + Z3. Even on raw MCU ROM dumps without ELF/PE headers or offline hosts, P-Code SSA Only mode works out of the box.</p>
           </div>
+          <div class="p5-entry-foot"><span>HighFunction + VEX</span><span>offline-ready</span></div>
+        </article>
 
-          <div class="card">
-            <div class="cap-top">
-              <span class="cap-tag">DATA-FLOW</span>
-              <span class="cap-metric">Zero Constant FPs</span>
-            </div>
-            <h3 data-i18n="cap.c2.t">Unified Stack-Frame &amp; Constant Filter</h3>
-            <p data-i18n="cap.c2.d">Unifies rsp/rbp frame coordinates across compiler prologues, propagates taint through snprintf/atoi/strdup, and suppresses hardcoded .rodata format/command literals.</p>
+        <article class="p5-entry">
+          <div>
+            <span class="p5-entry-kicker">DATA-FLOW // ZERO CONST FPs</span>
+            <div class="p5-entry-head"><div class="p5-entry-title" data-i18n="cap.c2.t">Unified Stack-Frame &amp; Constant Filter</div></div>
+            <p class="p5-entry-body" data-i18n="cap.c2.d">Unifies rsp/rbp frame coordinates across compiler prologues, propagates taint through snprintf/atoi/strdup, and suppresses hardcoded .rodata format/command literals.</p>
           </div>
+          <div class="p5-entry-foot"><span>sp/bp frame unify</span><span>.rodata filter</span></div>
+        </article>
 
-          <div class="card">
-            <div class="cap-top">
-              <span class="cap-tag violet">LIFECYCLE</span>
-              <span class="cap-metric">CWE-415 / 416 / 476 / 190</span>
-            </div>
-            <h3 data-i18n="cap.c3.t">Stateful Pointer &amp; Arithmetic Machines</h3>
-            <p data-i18n="cap.c3.d">Replaces naive free() regexes with state machines: recognizes p = NULL and reallocation sanitization, branch-guarded NULL checks, and interprocedural integer overflows.</p>
+        <article class="p5-entry">
+          <div>
+            <span class="p5-entry-kicker">LIFECYCLE // CWE-415/416/476/190</span>
+            <div class="p5-entry-head"><div class="p5-entry-title" data-i18n="cap.c3.t">Stateful Pointer &amp; Arithmetic Machines</div></div>
+            <p class="p5-entry-body" data-i18n="cap.c3.d">Replaces naive free() regexes with state machines: recognizes p = NULL and reallocation sanitization, branch-guarded NULL checks, and interprocedural integer overflows.</p>
           </div>
+          <div class="p5-entry-foot"><span>FSM verifier</span><span>p=NULL aware</span></div>
+        </article>
 
-          <div class="card">
-            <div class="cap-top">
-              <span class="cap-tag amber">-O2 READY</span>
-              <span class="cap-metric">Tail-Call Jumpouts</span>
-            </div>
-            <h3 data-i18n="cap.c4.t">Release-Build (-O2 / -Os) Resilience</h3>
-            <p data-i18n="cap.c4.d">Production compilers turn terminal sink calls and wrappers into jmp/b tail-calls. Both ProgramScanner and iter_function_invocations model jumpouts as first-class call edges.</p>
+        <article class="p5-entry">
+          <div>
+            <span class="p5-entry-kicker">-O2 READY // TAIL-CALL JUMPOUTS</span>
+            <div class="p5-entry-head"><div class="p5-entry-title" data-i18n="cap.c4.t">Release-Build (-O2 / -Os) Resilience</div></div>
+            <p class="p5-entry-body" data-i18n="cap.c4.d">Production compilers turn terminal sink calls and wrappers into jmp/b tail-calls. Both ProgramScanner and iter_function_invocations model jumpouts as first-class call edges.</p>
           </div>
+          <div class="p5-entry-foot"><span>jmp/b jumpouts</span><span>-O2 / -Os</span></div>
+        </article>
 
-          <div class="card">
-            <div class="cap-top">
-              <span class="cap-tag rose">Z3 SMT</span>
-              <span class="cap-metric">Dead-Path Pruning</span>
-            </div>
-            <h3 data-i18n="cap.c5.t">Bounded Z3 Feasibility Verifier</h3>
-            <p data-i18n="cap.c5.d">Hooks external PLT and Mach-O stubs with symbolic summaries and explores bounded paths via Z3 to mark verified: true findings while pruning contradictory dead branches.</p>
+        <article class="p5-entry">
+          <div>
+            <span class="p5-entry-kicker">Z3 SMT // DEAD-PATH PRUNING</span>
+            <div class="p5-entry-head"><div class="p5-entry-title" data-i18n="cap.c5.t">Bounded Z3 Feasibility Verifier</div></div>
+            <p class="p5-entry-body" data-i18n="cap.c5.d">Hooks external PLT and Mach-O stubs with symbolic summaries and explores bounded paths via Z3 to mark verified: true findings while pruning contradictory dead branches.</p>
           </div>
+          <div class="p5-entry-foot"><span>Z3 SimManager</span><span>verified: true</span></div>
+        </article>
 
-          <div class="card">
-            <div class="cap-top">
-              <span class="cap-tag ember">DEVSECOPS</span>
-              <span class="cap-metric">SARIF 2.1.0 + Docker</span>
-            </div>
-            <h3 data-i18n="cap.c6.t">Differential CI Gate &amp; Rule Packs</h3>
-            <p data-i18n="cap.c6.d">Emits OASIS SARIF 2.1.0 with step-by-step codeFlows for GitHub Security &amp; DefectDojo. Use --baseline prev.sarif --fail-on high to block only newly introduced regressions.</p>
+        <article class="p5-entry">
+          <div>
+            <span class="p5-entry-kicker">DEVSECOPS // SARIF 2.1.0 + DOCKER</span>
+            <div class="p5-entry-head"><div class="p5-entry-title" data-i18n="cap.c6.t">Differential CI Gate &amp; Rule Packs</div></div>
+            <p class="p5-entry-body" data-i18n="cap.c6.d">Emits OASIS SARIF 2.1.0 with step-by-step codeFlows for GitHub Security &amp; DefectDojo. Use --baseline prev.sarif --fail-on high to block only newly introduced regressions.</p>
           </div>
-        </div>
+          <div class="p5-entry-foot"><span>--baseline diff</span><span>SHA-256 gate</span></div>
+        </article>
+      </div>
+
+      <h3 data-i18n="cwe.title">Supported CWE Classes &amp; Tool Comparison</h3>
+      <p data-i18n="cwe.lead">
+        Seven semantic detectors spanning injection, buffer corruption, pointer lifecycle, and arithmetic overflow bugs.
+      </p>
+
+      <div class="p5-table-wrap">
+        <table class="p5-table">
+          <thead>
+            <tr>
+              <th>CWE</th>
+              <th data-i18n="cwe.col.type">Vulnerability Class</th>
+              <th data-i18n="cwe.col.sev">Severity</th>
+              <th data-i18n="cwe.col.mech">Detection Mechanism</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>CWE-78</code></td>
+              <td><strong data-i18n="cwe.r78.t">OS Command Injection</strong></td>
+              <td><span class="p5-status p5-status-crit">CRITICAL</span></td>
+              <td data-i18n="cwe.r78.d">Tainted non-constant command reaching system, popen, exec*, WinExec, CreateProcessA</td>
+            </tr>
+            <tr>
+              <td><code>CWE-120</code></td>
+              <td><strong data-i18n="cwe.r120.t">Buffer Overflow</strong></td>
+              <td><span class="p5-status p5-status-crit">CRITICAL</span></td>
+              <td data-i18n="cwe.r120.d">Tainted copy/input or oversized write into stack/heap buffer (strcpy, memcpy, sprintf, fgets, recv, read)</td>
+            </tr>
+            <tr>
+              <td><code>CWE-134</code></td>
+              <td><strong data-i18n="cwe.r134.t">Uncontrolled Format String</strong></td>
+              <td><span class="p5-status p5-status-crit">CRITICAL</span></td>
+              <td data-i18n="cwe.r134.d">Tainted non-constant format argument in printf, sprintf, snprintf, fprintf, syslog</td>
+            </tr>
+            <tr>
+              <td><code>CWE-416</code></td>
+              <td><strong data-i18n="cwe.r416.t">Use-After-Free (UAF)</strong></td>
+              <td><span class="p5-status p5-status-crit">CRITICAL</span></td>
+              <td data-i18n="cwe.r416.d">Stateful SSA/VEX tracking of dereference or argument reuse after free without reassignment</td>
+            </tr>
+            <tr>
+              <td><code>CWE-415</code></td>
+              <td><strong data-i18n="cwe.r415.t">Double Free</strong></td>
+              <td><span class="p5-status p5-status-crit">CRITICAL</span></td>
+              <td data-i18n="cwe.r415.d">Stateful SSA/VEX detection of repeated free / cfree / HeapFree without intervening reassignment</td>
+            </tr>
+            <tr>
+              <td><code>CWE-190</code></td>
+              <td><strong data-i18n="cwe.r190.t">Integer Overflow</strong></td>
+              <td><span class="p5-status p5-status-warn">HIGH</span></td>
+              <td data-i18n="cwe.r190.d">Intra/interprocedural tainted arithmetic (Add/Mul/Shl) sizing malloc, calloc, realloc, memcpy</td>
+            </tr>
+            <tr>
+              <td><code>CWE-476</code></td>
+              <td><strong data-i18n="cwe.r476.t">NULL Pointer Dereference</strong></td>
+              <td><span class="p5-status p5-status-cyan">MEDIUM</span></td>
+              <td data-i18n="cwe.r476.d">Allocator return (malloc/calloc/realloc) dereferenced or written before conditional NULL guard</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Comparison Table -->
+      <div class="p5-table-wrap">
+        <table class="p5-table">
+          <thead>
+            <tr>
+              <th data-i18n="cmp.col.cap">Capability</th>
+              <th class="p5-col-hl">VulnHunter4Ghidra v2.0</th>
+              <th>cwe_checker</th>
+              <th>AppShark (ByteDance)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong data-i18n="cmp.r1.c">Primary Target</strong></td>
+              <td class="p5-col-hl p5-cell-ok" data-i18n="cmp.r1.vh">Native binaries (ELF, PE, Mach-O, JNI .so, firmware)</td>
+              <td data-i18n="cmp.r1.cw">Native binaries (headless batch)</td>
+              <td class="p5-cell-warn" data-i18n="cmp.r1.as">Android APK (Java/Dalvik only)</td>
+            </tr>
+            <tr>
+              <td><strong data-i18n="cmp.r2.c">Analysis Engine</strong></td>
+              <td class="p5-col-hl p5-cell-ok" data-i18n="cmp.r2.vh">Hybrid Ghidra High P-Code SSA + angr VEX + Z3</td>
+              <td class="p5-cell-warn" data-i18n="cmp.r2.cw">P-Code pattern heuristics</td>
+              <td data-i18n="cmp.r2.as">Soot / FlowDroid (Jimple IR)</td>
+            </tr>
+            <tr>
+              <td><strong data-i18n="cmp.r3.c">False-Positive Suppression</strong></td>
+              <td class="p5-col-hl p5-cell-ok" data-i18n="cmp.r3.vh">.rodata constant filter, stack bounds, p=NULL &amp; Z3 pruning</td>
+              <td class="p5-cell-no" data-i18n="cmp.r3.cw">Limited constant/bounds sensitivity</td>
+              <td class="p5-cell-warn" data-i18n="cmp.r3.as">Sanitizer rule matching</td>
+            </tr>
+            <tr>
+              <td><strong data-i18n="cmp.r4.c">Interactive Reverse UI</strong></td>
+              <td class="p5-col-hl p5-cell-ok" data-i18n="cmp.r4.vh">Dockable Ghidra workbench, 3-color slice &amp; .gpr Bookmarks</td>
+              <td class="p5-cell-no" data-i18n="cmp.r4.cw">CLI batch output only</td>
+              <td class="p5-cell-no" data-i18n="cmp.r4.as">CLI batch output only</td>
+            </tr>
+            <tr>
+              <td><strong data-i18n="cmp.r5.c">DevSecOps CI/CD Gate</strong></td>
+              <td class="p5-col-hl p5-cell-ok" data-i18n="cmp.r5.vh">SARIF 2.1.0 codeFlows + --baseline diff gate + Docker</td>
+              <td class="p5-cell-warn" data-i18n="cmp.r5.cw">JSON / plain text</td>
+              <td class="p5-cell-warn" data-i18n="cmp.r5.as">JSON / HTML report</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Benchmark Scorecard -->
+      <h3 data-i18n="bench.title">7-CWE Multi-Optimization Benchmark Scorecard</h3>
+      <p data-i18n="bench.lead">
+        Continuously verified in CI via paired vulnerable (bad_*) and patched/sanitized (good_*) C binaries across CWE-78, CWE-120, CWE-134, CWE-190, CWE-415, CWE-416, and CWE-476.
+      </p>
+
+      <div class="p5-table-wrap">
+        <table class="p5-table">
+          <thead>
+            <tr>
+              <th data-i18n="bench.col.opt">Compiler Optimization</th>
+              <th>Vulnerable (<code>bad_*</code>)</th>
+              <th>Patched (<code>good_*</code>)</th>
+              <th>True Positives</th>
+              <th>False Positives</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1 Score</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>clang -O0</code> (with Z3 <code>--verify</code>)</td>
+              <td>7</td>
+              <td>7</td>
+              <td>7</td>
+              <td>0</td>
+              <td><span class="p5-status p5-status-ok">100.0%</span></td>
+              <td><span class="p5-status p5-status-ok">100.0%</span></td>
+              <td><span class="p5-status p5-status-ok">100.0%</span></td>
+            </tr>
+            <tr>
+              <td><code>clang -O2</code> (tail-calls &amp; reg-promotion)</td>
+              <td>7</td>
+              <td>7</td>
+              <td>7</td>
+              <td>0</td>
+              <td><span class="p5-status p5-status-ok">100.0%</span></td>
+              <td><span class="p5-status p5-status-ok">100.0%</span></td>
+              <td><span class="p5-status p5-status-ok">100.0%</span></td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </section>
 
-    <!-- CWE Matrix & Ecosystem Comparison -->
-    <section id="cwe" class="section">
-      <div class="container">
-        <div class="section-header">
-          <span class="section-kicker" data-i18n="cwe.kicker">Detection Coverage</span>
-          <h2 data-i18n="cwe.title">Supported CWE Classes &amp; Tool Comparison</h2>
-          <p class="section-lead" data-i18n="cwe.lead">
-            Seven semantic detectors spanning injection, buffer corruption, pointer lifecycle, and arithmetic overflow bugs.
-          </p>
-        </div>
+    <!-- SECTION 4: ./quickstart -->
+    <section id="quickstart" class="p5-section p5-prose">
+      <h2 data-i18n="qs.title">Quick Start, CLI &amp; CI/CD Integration</h2>
+      <div class="p5-meta" data-i18n="qs.kicker">Ghidra GUI Extension · Standalone vulnhunter CLI · GitHub Code Scanning SARIF Gate</div>
+      <p data-i18n="qs.lead">
+        Build the Ghidra GUI extension, run standalone SARIF 2.1.0 scans from the terminal, or enforce zero-regression gates in GitHub Actions.
+      </p>
 
-        <div class="table-wrap" style="margin-bottom: 24px;">
-          <table>
-            <thead>
-              <tr>
-                <th>CWE</th>
-                <th data-i18n="cwe.col.type">Vulnerability Class</th>
-                <th data-i18n="cwe.col.sev">Severity</th>
-                <th data-i18n="cwe.col.mech">Detection Mechanism</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><span class="inline-code">CWE-78</span></td>
-                <td><strong data-i18n="cwe.r78.t">OS Command Injection</strong></td>
-                <td><span class="sev-badge sev-crit">CRITICAL</span></td>
-                <td data-i18n="cwe.r78.d">Tainted non-constant command reaching system, popen, exec*, WinExec, CreateProcessA</td>
-              </tr>
-              <tr>
-                <td><span class="inline-code">CWE-120</span></td>
-                <td><strong data-i18n="cwe.r120.t">Buffer Overflow</strong></td>
-                <td><span class="sev-badge sev-crit">CRITICAL</span></td>
-                <td data-i18n="cwe.r120.d">Tainted copy/input or oversized write into stack/heap buffer (strcpy, memcpy, sprintf, fgets, recv, read)</td>
-              </tr>
-              <tr>
-                <td><span class="inline-code">CWE-134</span></td>
-                <td><strong data-i18n="cwe.r134.t">Uncontrolled Format String</strong></td>
-                <td><span class="sev-badge sev-crit">CRITICAL</span></td>
-                <td data-i18n="cwe.r134.d">Tainted non-constant format argument in printf, sprintf, snprintf, fprintf, syslog</td>
-              </tr>
-              <tr>
-                <td><span class="inline-code">CWE-416</span></td>
-                <td><strong data-i18n="cwe.r416.t">Use-After-Free (UAF)</strong></td>
-                <td><span class="sev-badge sev-crit">CRITICAL</span></td>
-                <td data-i18n="cwe.r416.d">Stateful SSA/VEX tracking of dereference or argument reuse after free without reassignment</td>
-              </tr>
-              <tr>
-                <td><span class="inline-code">CWE-415</span></td>
-                <td><strong data-i18n="cwe.r415.t">Double Free</strong></td>
-                <td><span class="sev-badge sev-crit">CRITICAL</span></td>
-                <td data-i18n="cwe.r415.d">Stateful SSA/VEX detection of repeated free / cfree / HeapFree without intervening reassignment</td>
-              </tr>
-              <tr>
-                <td><span class="inline-code">CWE-190</span></td>
-                <td><strong data-i18n="cwe.r190.t">Integer Overflow</strong></td>
-                <td><span class="sev-badge sev-high">HIGH</span></td>
-                <td data-i18n="cwe.r190.d">Intra/interprocedural tainted arithmetic (Add/Mul/Shl) sizing malloc, calloc, realloc, memcpy</td>
-              </tr>
-              <tr>
-                <td><span class="inline-code">CWE-476</span></td>
-                <td><strong data-i18n="cwe.r476.t">NULL Pointer Dereference</strong></td>
-                <td><span class="sev-badge sev-med">MEDIUM</span></td>
-                <td data-i18n="cwe.r476.d">Allocator return (malloc/calloc/realloc) dereferenced or written before conditional NULL guard</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th data-i18n="cmp.col.cap">Capability</th>
-                <th class="col-highlight">VulnHunter4Ghidra v2.0</th>
-                <th>cwe_checker</th>
-                <th>AppShark (ByteDance)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong data-i18n="cmp.r1.c">Primary Target</strong></td>
-                <td class="col-highlight cell-yes" data-i18n="cmp.r1.vh">Native binaries (ELF, PE, Mach-O, JNI .so, firmware)</td>
-                <td data-i18n="cmp.r1.cw">Native binaries (headless batch)</td>
-                <td class="cell-partial" data-i18n="cmp.r1.as">Android APK (Java/Dalvik only)</td>
-              </tr>
-              <tr>
-                <td><strong data-i18n="cmp.r2.c">Analysis Engine</strong></td>
-                <td class="col-highlight cell-yes" data-i18n="cmp.r2.vh">Hybrid Ghidra High P-Code SSA + angr VEX + Z3</td>
-                <td class="cell-partial" data-i18n="cmp.r2.cw">P-Code pattern heuristics</td>
-                <td data-i18n="cmp.r2.as">Soot / FlowDroid (Jimple IR)</td>
-              </tr>
-              <tr>
-                <td><strong data-i18n="cmp.r3.c">False-Positive Suppression</strong></td>
-                <td class="col-highlight cell-yes" data-i18n="cmp.r3.vh">.rodata constant filter, stack bounds, p=NULL &amp; Z3 pruning</td>
-                <td class="cell-no" data-i18n="cmp.r3.cw">Limited constant/bounds sensitivity</td>
-                <td class="cell-partial" data-i18n="cmp.r3.as">Sanitizer rule matching</td>
-              </tr>
-              <tr>
-                <td><strong data-i18n="cmp.r4.c">Interactive Reverse UI</strong></td>
-                <td class="col-highlight cell-yes" data-i18n="cmp.r4.vh">Dockable Ghidra workbench, 3-color slice &amp; .gpr Bookmarks</td>
-                <td class="cell-no" data-i18n="cmp.r4.cw">CLI batch output only</td>
-                <td class="cell-no" data-i18n="cmp.r4.as">CLI batch output only</td>
-              </tr>
-              <tr>
-                <td><strong data-i18n="cmp.r5.c">DevSecOps CI/CD Gate</strong></td>
-                <td class="col-highlight cell-yes" data-i18n="cmp.r5.vh">SARIF 2.1.0 codeFlows + --baseline diff gate + Docker</td>
-                <td class="cell-partial" data-i18n="cmp.r5.cw">JSON / plain text</td>
-                <td class="cell-partial" data-i18n="cmp.r5.as">JSON / HTML report</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- Quick Start & Usage Guide -->
-    <section id="quickstart" class="section section-alt">
-      <div class="container">
-        <div class="section-header">
-          <span class="section-kicker" data-i18n="qs.kicker">Interactive &amp; Headless Workflows</span>
-          <h2 data-i18n="qs.title">Quick Start, CLI &amp; CI/CD Integration</h2>
-          <p class="section-lead" data-i18n="qs.lead">
-            Build the Ghidra GUI extension, run standalone SARIF 2.1.0 scans from the terminal, or enforce zero-regression gates in GitHub Actions.
-          </p>
-        </div>
-
-        <div class="cards-2">
-          <div class="card">
-            <h3 data-i18n="qs.build.t">1. Build Ghidra Extension &amp; Python CLI</h3>
-            <div class="code-panel">
-              <div class="code-header">
-                <span class="code-title">bash · setup</span>
-                <button class="copy-btn" type="button" data-copy-target="cmd-setup" data-i18n="code.copy">Copy</button>
-              </div>
-              <pre><code id="cmd-setup">git clone https://github.com/overkazaf/VulnHunter4Ghidra.git
+      <div class="p5-grid-2">
+        <div>
+          <h3 data-i18n="qs.build.t">1. Build Ghidra Extension &amp; Python CLI</h3>
+          <div class="p5-code">
+            <div class="p5-code-head">
+              <span class="p5-code-head-left">
+                <span class="p5-dot"></span><span class="p5-dot"></span><span class="p5-dot"></span>
+                <span class="p5-code-lang">bash // setup</span>
+              </span>
+              <button class="p5-copy" type="button">[copy]</button>
+            </div>
+            <pre><code>git clone https://github.com/overkazaf/VulnHunter4Ghidra.git
 cd VulnHunter4Ghidra
 
 # 1. Build Ghidra 11.x extension zip (dist/*.zip)
@@ -463,48 +560,56 @@ gradle buildExtension -PGHIDRA_INSTALL_DIR="$GHIDRA_INSTALL_DIR"
 python3 -m venv .venv &amp;&amp; source .venv/bin/activate
 pip install -e .
 vulnhunter --help</code></pre>
-            </div>
           </div>
+        </div>
 
-          <div class="card">
-            <h3 data-i18n="qs.cli.t">2. Standalone CLI, SARIF &amp; Docker</h3>
-            <div class="code-panel">
-              <div class="code-header">
-                <span class="code-title">bash · vulnhunter CLI</span>
-                <button class="copy-btn" type="button" data-copy-target="cmd-cli" data-i18n="code.copy">Copy</button>
-              </div>
-              <pre><code id="cmd-cli"># Quick source/sink scan with IoT firmware rules
+        <div>
+          <h3 data-i18n="qs.cli.t">2. Standalone CLI, SARIF &amp; Baseline Gate</h3>
+          <div class="p5-code">
+            <div class="p5-code-head">
+              <span class="p5-code-head-left">
+                <span class="p5-dot"></span><span class="p5-dot"></span><span class="p5-dot"></span>
+                <span class="p5-code-lang">bash // vulnhunter cli</span>
+              </span>
+              <button class="p5-copy" type="button">[copy]</button>
+            </div>
+            <pre><code># Quick source/sink scan with IoT firmware rules
 vulnhunter scan ./firmware.elf --rules rules/embedded_iot.toml
 
-# Taint + lifecycle + Z3 verification → SARIF 2.1.0
+# Taint + lifecycle + Z3 verification -&gt; SARIF 2.1.0
 vulnhunter report ./firmware.elf --depth 8 --verify \
   --format sarif -o vulnhunter.sarif
 
 # Differential CI gate: fail (exit 1) only on NEW High/Critical bugs
 vulnhunter report ./firmware.elf --baseline baseline.sarif --fail-on high</code></pre>
-            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p5-grid-2">
+        <div class="p5-entry">
+          <div>
+            <div class="p5-entry-head"><div class="p5-entry-title" data-i18n="qs.wb.t">3. Ghidra Workbench Workflow</div></div>
+            <ul class="p5-list">
+              <li data-i18n-html="qs.wb.s1"><strong>Enable Extension:</strong> Install <code>dist/*_VulnHunter4Ghidra.zip</code> via <em>File → Install Extensions...</em> and enable under <em>File → Configure → Analysis</em>.</li>
+              <li data-i18n-html="qs.wb.s2"><strong>Select Engine Mode:</strong> Choose <code>Hybrid (P-Code + angr)</code>, <code>P-Code SSA Only</code> (offline/MCU), or <code>angr VEX Only</code>, toggle <em>Z3 Verify</em>, and click <em>Scan &amp; Analyze</em>.</li>
+              <li data-i18n-html="qs.wb.s3"><strong>3-Color Slice &amp; Hop Tree:</strong> Click any finding to colorize <em>Source</em> (cyan), <em>Path</em> (amber), and <em>Sink</em> (red) across Listing &amp; Decompiler.</li>
+              <li data-i18n-html="qs.wb.s4"><strong>Persist Audit State:</strong> Right-click findings to mark <code>CONFIRMED</code> / <code>FALSE_POSITIVE</code> Bookmarks or export <code>.sarif</code> / <code>.json</code>.</li>
+            </ul>
           </div>
         </div>
 
-        <div class="cards-2">
-          <div class="card">
-            <h3 data-i18n="qs.wb.t">3. Ghidra Workbench Workflow</h3>
-            <ol class="step-list">
-              <li data-i18n-html="qs.wb.s1"><strong>Enable Extension:</strong> Install <code>dist/*_VulnHunter4Ghidra.zip</code> via <em>File → Install Extensions...</em> and enable under <em>File → Configure → Analysis</em>.</li>
-              <li data-i18n-html="qs.wb.s2"><strong>Select Engine Mode:</strong> Choose <code>Hybrid (P-Code + angr)</code>, <code>P-Code SSA Only</code> (offline/MCU), or <code>angr VEX Only</code>, toggle <em>Z3 Verify</em>, and click <em>Scan &amp; Analyze</em>.</li>
-              <li data-i18n-html="qs.wb.s3"><strong>3-Color Slice &amp; Hop Tree:</strong> Click any finding to colorize <em>Source</em> (blue), <em>Path</em> (amber), and <em>Sink</em> (red) across Listing &amp; Decompiler.</li>
-              <li data-i18n-html="qs.wb.s4"><strong>Persist Audit State:</strong> Right-click findings to mark <code>CONFIRMED</code> / <code>FALSE_POSITIVE</code> Bookmarks or export <code>.sarif</code> / <code>.json</code>.</li>
-            </ol>
-          </div>
-
-          <div class="card">
-            <h3 data-i18n="qs.ci.t">4. GitHub Code Scanning Workflow</h3>
-            <div class="code-panel">
-              <div class="code-header">
-                <span class="code-title">yaml · .github/workflows/sec-scan.yml</span>
-                <button class="copy-btn" type="button" data-copy-target="cmd-gha" data-i18n="code.copy">Copy</button>
-              </div>
-              <pre><code id="cmd-gha">- name: Binary CWE Scan &amp; Baseline Gate
+        <div>
+          <h3 style="margin-top: 0;" data-i18n="qs.ci.t">4. GitHub Code Scanning Workflow</h3>
+          <div class="p5-code" style="margin-top: 8px;">
+            <div class="p5-code-head">
+              <span class="p5-code-head-left">
+                <span class="p5-dot"></span><span class="p5-dot"></span><span class="p5-dot"></span>
+                <span class="p5-code-lang">yaml // .github/workflows/sec-scan.yml</span>
+              </span>
+              <button class="p5-copy" type="button">[copy]</button>
+            </div>
+            <pre><code>- name: Binary CWE Scan &amp; Baseline Gate
   run: |
     pip install .
     vulnhunter report ./build/app --verify --format sarif -o vulnhunter.sarif
@@ -515,148 +620,93 @@ vulnhunter report ./firmware.elf --baseline baseline.sarif --fail-on high</code>
   uses: github/codeql-action/upload-sarif@v3
   with:
     sarif_file: vulnhunter.sarif</code></pre>
-            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Benchmark Scorecard Section -->
-    <section id="benchmarks" class="section">
-      <div class="container">
-        <div class="section-header">
-          <span class="section-kicker" data-i18n="bench.kicker">Empirical Validation</span>
-          <h2 data-i18n="bench.title">7-CWE Multi-Optimization Benchmark Scorecard</h2>
-          <p class="section-lead" data-i18n="bench.lead">
-            Continuously verified in CI via paired vulnerable (bad_*) and patched/sanitized (good_*) C binaries across CWE-78, CWE-120, CWE-134, CWE-190, CWE-415, CWE-416, and CWE-476.
-          </p>
-        </div>
+    <hr class="p5-hr">
 
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th data-i18n="bench.col.opt">Compiler Optimization</th>
-                <th>Vulnerable (<code>bad_*</code>)</th>
-                <th>Patched (<code>good_*</code>)</th>
-                <th>True Positives</th>
-                <th>False Positives</th>
-                <th>Precision</th>
-                <th>Recall</th>
-                <th>F1 Score</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><span class="inline-code">clang -O0</span> (with Z3 <code>--verify</code>)</td>
-                <td>7</td>
-                <td>7</td>
-                <td>7</td>
-                <td>0</td>
-                <td><span class="pass-badge">100.0%</span></td>
-                <td><span class="pass-badge">100.0%</span></td>
-                <td><span class="pass-badge">100.0%</span></td>
-              </tr>
-              <tr>
-                <td><span class="inline-code">clang -O2</span> (tail-calls &amp; reg-promotion)</td>
-                <td>7</td>
-                <td>7</td>
-                <td>7</td>
-                <td>0</td>
-                <td><span class="pass-badge">100.0%</span></td>
-                <td><span class="pass-badge">100.0%</span></td>
-                <td><span class="pass-badge">100.0%</span></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+    <!-- SECTION 5: Ghidra Security Suite Ecosystem -->
+    <section id="suite" class="p5-section p5-prose">
+      <h2 data-i18n="suite.title">overkazaf Ghidra Security Suite</h2>
+      <div class="p5-meta" data-i18n="suite.kicker">End-to-End Binary Analysis Ecosystem · Deobfuscation -&gt; Types -&gt; Taint -&gt; Fuzzing -&gt; Symbolic</div>
+      <p data-i18n="suite.lead">
+        Five interoperable Ghidra extensions spanning deobfuscation, type reconstruction, taint hunting, fuzz harness synthesis, and symbolic execution.
+      </p>
 
-    <!-- overkazaf Ghidra Security Suite Section -->
-    <section id="suite" class="section section-alt">
-      <div class="container">
-        <div class="section-header">
-          <span class="section-kicker" data-i18n="suite.kicker">End-to-End Binary Analysis Ecosystem</span>
-          <h2 data-i18n="suite.title">overkazaf Ghidra Security Suite</h2>
-          <p class="section-lead" data-i18n="suite.lead">
-            Five interoperable Ghidra extensions spanning deobfuscation, type reconstruction, taint hunting, fuzz harness synthesis, and symbolic execution.
-          </p>
-        </div>
-
-        <div class="suite-grid">
-          <div class="suite-card">
-            <div>
-              <span class="fixture-tag">01 · Deobfuscation</span>
-              <h3>D810G</h3>
-              <p data-i18n="suite.d810g">OLLVM/Tigress deflattening, 96 Z3-verified MBA rules, opaque predicate &amp; BCF removal, string decryption &amp; VM analysis.</p>
-            </div>
-            <div class="suite-card-links">
-              <a href="https://overkazaf.github.io/D810G/">Docs ↗</a>
-              <a href="https://github.com/overkazaf/D810G" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-            </div>
+      <div class="p5-grid">
+        <article class="p5-entry">
+          <div>
+            <span class="p5-entry-kicker">01 // DEOBFUSCATION</span>
+            <div class="p5-entry-head"><div class="p5-entry-title">D810G</div></div>
+            <p class="p5-entry-body" data-i18n="suite.d810g">OLLVM/Tigress deflattening, 96 Z3-verified MBA rules, opaque predicate &amp; BCF removal, string decryption &amp; VM analysis.</p>
           </div>
-
-          <div class="suite-card">
-            <div>
-              <span class="fixture-tag">02 · Type &amp; Class Recovery</span>
-              <h3>Structor4Ghidra</h3>
-              <p data-i18n="suite.structor">Pure-Java High P-Code SSA &gt;4 KB struct, union, array &amp; -fno-rtti stripped C++ vtable/hierarchy workbench.</p>
-            </div>
-            <div class="suite-card-links">
-              <a href="https://overkazaf.github.io/Structor4Ghidra/">Docs ↗</a>
-              <a href="https://github.com/overkazaf/Structor4Ghidra" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-            </div>
+          <div class="p5-entry-foot">
+            <a class="p5-link" href="https://overkazaf.github.io/D810G/">./docs ↗</a>
+            <a class="p5-link" href="https://github.com/overkazaf/D810G" target="_blank" rel="noopener noreferrer">github ↗</a>
           </div>
+        </article>
 
-          <div class="suite-card current">
-            <div>
-              <span class="fixture-tag">03 · Taint &amp; CWE Hunting</span>
-              <h3>VulnHunter4Ghidra</h3>
-              <p data-i18n="suite.vulnhunter">Hybrid High P-Code SSA + angr VEX/Z3 taint &amp; CWE vulnerability scanner with SARIF 2.1.0 CI gates.</p>
-            </div>
-            <div class="suite-card-links">
-              <a href="https://overkazaf.github.io/VulnHunter4Ghidra/">Current</a>
-              <a href="https://github.com/overkazaf/VulnHunter4Ghidra" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-            </div>
+        <article class="p5-entry">
+          <div>
+            <span class="p5-entry-kicker">02 // TYPE &amp; CLASS RECOVERY</span>
+            <div class="p5-entry-head"><div class="p5-entry-title">Structor4Ghidra</div></div>
+            <p class="p5-entry-body" data-i18n="suite.structor">Pure-Java High P-Code SSA &gt;4 KB struct, union, array &amp; -fno-rtti stripped C++ vtable/hierarchy workbench.</p>
           </div>
+          <div class="p5-entry-foot">
+            <a class="p5-link" href="https://overkazaf.github.io/Structor4Ghidra/">./docs ↗</a>
+            <a class="p5-link" href="https://github.com/overkazaf/Structor4Ghidra" target="_blank" rel="noopener noreferrer">github ↗</a>
+          </div>
+        </article>
 
-          <div class="suite-card">
-            <div>
-              <span class="fixture-tag">04 · Fuzz Harness Synthesis</span>
-              <h3>FuzzGen4Ghidra</h3>
-              <p data-i18n="suite.fuzzgen">4-axis angr target scoring &amp; automated AFL++ / libFuzzer C harness generator with Android NDK &amp; JNI stubs.</p>
-            </div>
-            <div class="suite-card-links">
-              <a href="https://overkazaf.github.io/FuzzGen4Ghidra/">Docs ↗</a>
-              <a href="https://github.com/overkazaf/FuzzGen4Ghidra" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-            </div>
+        <article class="p5-entry current">
+          <div>
+            <span class="p5-entry-kicker">03 // TAINT &amp; CWE HUNTING [CURRENT]</span>
+            <div class="p5-entry-head"><div class="p5-entry-title">VulnHunter4Ghidra</div></div>
+            <p class="p5-entry-body" data-i18n="suite.vulnhunter">Hybrid High P-Code SSA + angr VEX/Z3 taint &amp; CWE vulnerability scanner with SARIF 2.1.0 CI gates.</p>
           </div>
+          <div class="p5-entry-foot">
+            <span class="p5-hl">* active</span>
+            <a class="p5-link" href="https://github.com/overkazaf/VulnHunter4Ghidra" target="_blank" rel="noopener noreferrer">github ↗</a>
+          </div>
+        </article>
 
-          <div class="suite-card">
-            <div>
-              <span class="fixture-tag">05 · Symbolic &amp; Concolic</span>
-              <h3>Ponce4Ghidra</h3>
-              <p data-i18n="suite.ponce">Interactive symbolic &amp; concolic execution (angr + Triton) with Z3 multi-solution constraint solving.</p>
-            </div>
-            <div class="suite-card-links">
-              <a href="https://overkazaf.github.io/Ponce4Ghidra/">Docs ↗</a>
-              <a href="https://github.com/overkazaf/Ponce4Ghidra" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-            </div>
+        <article class="p5-entry">
+          <div>
+            <span class="p5-entry-kicker">04 // FUZZ HARNESS SYNTHESIS</span>
+            <div class="p5-entry-head"><div class="p5-entry-title">FuzzGen4Ghidra</div></div>
+            <p class="p5-entry-body" data-i18n="suite.fuzzgen">4-axis angr target scoring &amp; automated AFL++ / libFuzzer C harness generator with Android NDK &amp; JNI stubs.</p>
           </div>
-        </div>
+          <div class="p5-entry-foot">
+            <a class="p5-link" href="https://overkazaf.github.io/FuzzGen4Ghidra/">./docs ↗</a>
+            <a class="p5-link" href="https://github.com/overkazaf/FuzzGen4Ghidra" target="_blank" rel="noopener noreferrer">github ↗</a>
+          </div>
+        </article>
+
+        <article class="p5-entry">
+          <div>
+            <span class="p5-entry-kicker">05 // SYMBOLIC &amp; CONCOLIC</span>
+            <div class="p5-entry-head"><div class="p5-entry-title">Ponce4Ghidra</div></div>
+            <p class="p5-entry-body" data-i18n="suite.ponce">Interactive symbolic &amp; concolic execution (angr + Triton) with Z3 multi-solution constraint solving.</p>
+          </div>
+          <div class="p5-entry-foot">
+            <a class="p5-link" href="https://overkazaf.github.io/Ponce4Ghidra/">./docs ↗</a>
+            <a class="p5-link" href="https://github.com/overkazaf/Ponce4Ghidra" target="_blank" rel="noopener noreferrer">github ↗</a>
+          </div>
+        </article>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <span data-i18n="footer.text">VulnHunter4Ghidra v2.0.0 · Apache License 2.0 · Hybrid Ghidra SSA &amp; angr VEX/Z3</span>
-      <div class="footer-links">
-        <a href="https://github.com/overkazaf/VulnHunter4Ghidra" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/overkazaf/VulnHunter4Ghidra/blob/master/README.md" target="_blank" rel="noopener noreferrer">README (EN)</a>
-        <a href="https://github.com/overkazaf/VulnHunter4Ghidra/blob/master/README_CN.md" target="_blank" rel="noopener noreferrer">README (中文)</a>
-      </div>
+  <footer class="p5-footer">
+    <div data-i18n="footer.text">VulnHunter4Ghidra v2.0.0 · Apache License 2.0 · Hybrid Ghidra SSA &amp; angr VEX/Z3</div>
+    <div>
+      <a href="https://github.com/overkazaf/VulnHunter4Ghidra" target="_blank" rel="noopener noreferrer">github</a> ·
+      <a href="https://github.com/overkazaf/VulnHunter4Ghidra/blob/master/README.md" target="_blank" rel="noopener noreferrer">readme (en)</a> ·
+      <a href="https://github.com/overkazaf/VulnHunter4Ghidra/blob/master/README_CN.md" target="_blank" rel="noopener noreferrer">readme (中文)</a> ·
+      <a href="https://overkazaf.github.io/overkazaf/">~/arsenal</a> ·
+      <a href="https://overkazaf.github.io/blogs/">~/blogs (+5)</a>
     </div>
   </footer>
 
