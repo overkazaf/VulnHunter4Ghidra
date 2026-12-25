@@ -1,149 +1,185 @@
+<div align="center">
+
 # VulnHunter4Ghidra
 
-**融合 Ghidra High P-Code SSA 与 angr VEX/Z3 的原生二进制交互式漏洞挖掘与污点分析工作台。**
+**融合 Ghidra High P-Code SSA 与 angr VEX/Z3 的原生二进制漏洞挖掘与污点分析工作台（Ghidra GUI + SARIF 2.1.0 CI/CD）**
 
-[English](README.md) · [交互式架构全景主页 (GitHub Pages)](https://overkazaf.github.io/VulnHunter4Ghidra/index_cn.html)
+[English](./README.md) | [简体中文](./README_CN.md) · [🌐 Live Documentation & Showcase](https://overkazaf.github.io/VulnHunter4Ghidra/)
+
+[![Stars](https://img.shields.io/github/stars/overkazaf/VulnHunter4Ghidra?style=flat-square&color=10b981)](https://github.com/overkazaf/VulnHunter4Ghidra/stargazers)
+[![Ghidra](https://img.shields.io/badge/Ghidra-11.x%2B-bf360c?style=flat-square)](https://ghidra-sre.org/)
+[![Language](https://img.shields.io/badge/Java_21%2B_%7C_Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](./pyproject.toml)
+[![Engines](https://img.shields.io/badge/Engines-High_P--Code_SSA_%2B_angr_VEX_%2B_Z3-0ea5e9?style=flat-square)](#系统架构与分析流水线)
+[![Tests](https://img.shields.io/badge/Tests-71_Passed_%7C_100%25_F1_(--O0_%26_--O2)-10b981?style=flat-square)](#准确率与召回率基准评测)
+[![SARIF](https://img.shields.io/badge/SARIF-2.1.0_DevSecOps_Gate-f59e0b?style=flat-square)](#无头-clidocker-与-devsecops-cicd-门禁)
+[![Docs](https://img.shields.io/badge/Docs-GitHub_Pages-38bdf8?style=flat-square)](https://overkazaf.github.io/VulnHunter4Ghidra/)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square)](./Module.manifest)
+
+</div>
 
 ---
 
-VulnHunter4Ghidra 面向已编译原生二进制文件（`ELF`、`PE`、`Mach-O`、`.so`、`.dylib` 及裸机固件），深度检测内存破坏、指针生命周期异常、整数溢出与命令注入漏洞。它既可作为 **Ghidra 交互式逆向工作台**（融合 Ghidra 反编译器 High P-Code SSA 与 Python `angr` VEX + Z3 双引擎），也可作为 **无头 CLI / Docker 扫描器**直接输出标准 SARIF 2.1.0 接入企业 CI/CD 安全门禁。
+**VulnHunter4Ghidra** 面向已编译原生二进制文件（`ELF`、`PE`、`Mach-O`、Android JNI `.so`、`.dylib` 及无符号裸机固件），深度挖掘内存破坏、指针生命周期异常、整数溢出与命令/格式化字符串注入漏洞。它吸收了业界顶尖静态与污点分析工具（`Semgrep`、`cwe_checker`、`angr`、`AppShark`）的设计理念，既可作为 **Ghidra 交互式逆向工作台**（融合 Ghidra 反编译器 `HighFunction` P-Code SSA 与 Python `angr` VEX + Z3 双引擎），也可作为 **独立 `vulnhunter` CLI / Docker 扫描器**直接输出 OASIS **SARIF 2.1.0** 并通过 `--baseline` 增量门禁接入企业 CI/CD。
 
-## 核心特性
+---
 
-- **双引擎混合融合架构（Ghidra High P-Code SSA + angr VEX/Z3）** — 同时内置原生 Java 端 Ghidra 反编译器 `HighFunction` SSA 数据流引擎（支持全部 20+ 种 SLEIGH 处理器、无本地文件的裸固件镜像及零 Python 离线模式）与 Python `angr` VEX + Z3 引擎；双引擎交叉印证告警自动升级置信度并合并证据链
-- **抗编译器优化（`-O0` 至 `-O2`/`-Os`）污点追踪** — 完整覆盖寄存器、栈槽偏移、跨函数实参/返回值传递与 `-O2` 尾调用优化（Tail-Call `jmp`/`b` 跨函数跳转），自动过滤只读段常量格式串/命令字面量与安全定长栈拷贝
-- **有状态指针生命周期与整数溢出检测器** — 内置释放后重用（`CWE-416`，精准识别 `p = NULL` 与重新分配消解，正常 `free` 零误报）、双重释放（`CWE-415`）、未判空解引用（`CWE-476`）、整数溢出流入分配/拷贝大小（`CWE-190`）以及定长栈越界写入（`CWE-120`）语义状态机
-- **Z3 符号路径可行性验证** — 有界符号执行（`--verify`）验证路径约束可满足性（`verified: true`），自动剪除互斥死分支（Dead Path）假阳性
-- **专业级 Ghidra 逆向工作台** — 可停靠 `Findings` / `Sources` / `Sinks` 表格面板、`Taint Path` 步进树一键联动跳转、`ColorizingService` 路径三色高亮、后台可取消 `Task` 进度条，以及基于 Ghidra `Bookmark` 的审计结论（`CONFIRMED` / `FALSE_POSITIVE`）项目级持久化
-- **可扩展规则库** — 支持加载外部 `.toml` / `.json` 规则包（内置 `rules/embedded_iot.toml` 嵌入式固件规则示例），或在 Ghidra 反汇编/反编译器视图直接右键标注自定义 `Source` / `Sink` / `Sanitizer`
-- **SARIF 2.1.0 与增量基线门禁** — 原生导出含 `codeFlows` 与 `security-severity` 的 OASIS SARIF 2.1.0 报告（无缝对接 GitHub Code Scanning、VS Code SARIF Viewer 与 DefectDojo），支持 `--baseline` 存量基线差分门禁与 `--fail-on` 阻断级别控制
+## 核心亮点与差异化优势
 
-## 架构设计
+- **双引擎混合融合架构（`High P-Code SSA ∩ angr VEX`）** — 同时内置 Java 原生 `PCodeTaintAnalyzer`（支持 Ghidra 全部 20+ 种 SLEIGH 架构、无文件头的单片机裸 ROM 镜像与零 Python 离线模式）及 Python `angr` VEX + Z3 引擎；双引擎交叉印证的漏洞自动提升为 `[HYBRID]` 高置信度并合并证据链。
+- **抗编译器优化（`-O0` 至 `-O2` / `-Os`）数据流污点追踪** — 统一 `rsp` 与 `rbp` 栈帧坐标，跨过程追踪参数/返回值及 `-O2` 尾调用优化（Tail-Call `jmp` / `b` 跨函数跳转），穿透 `snprintf` / `atoi` / `strdup` 等传播函数，同时自动过滤 `.rodata` 硬编码常量字面量与安全定长栈拷贝。
+- **有状态指针生命周期与算术溢出状态机** — 针对释放后重用（`CWE-416`，精准识别 `p = NULL` 与重新分配消解，正常 `free` 零误报）、双重释放（`CWE-415`）、未判空解引用（`CWE-476`）、整数溢出流入分配/拷贝长度（`CWE-190`）以及栈帧越界写入（`CWE-120`）构建专用语义状态机。
+- **有界 Z3 符号路径可行性验证（`--verify`）** — 自动为外部 PLT 与 Mach-O 导入桩挂载符号摘要，通过有界 `SimulationManager` + Z3 验证路径约束可满足性（`verified: true`），剪除条件互斥的死分支假阳性。
+- **会话隔离的鉴权 `stdio` JSON-Line 管道** — `EngineManager` 为每个 Ghidra 实例独立拉起带 128 位随机 Token 鉴权的 `--stdio` 子进程，自动同步 PIE `getImageBase()` 并将底层 C 库 `fd 1` 重定向至 `stderr`，彻底杜绝多窗口端口冲突与本地端口暴露风险。
+- **交互式审计闭环与可扩展规则包** — 提供可停靠 `Findings` / `Sources` / `Sinks` 面板、`Taint Path` 逐跳追踪树、反汇编与反编译器三色高亮（`TaintPathHighlighter`）、`.gpr` 工程级 `Bookmark` 审计标记（`CONFIRMED` / `FALSE_POSITIVE`），并支持热加载 `.toml` / `.json` 规则包（含 `rules/embedded_iot.toml` 示例）。
+
+---
+
+## 系统架构与分析流水线
+
+```mermaid
+flowchart LR
+    subgraph IN["1. 二进制与规则输入"]
+        BIN["ELF · PE · Mach-O<br/>Android JNI .so · 裸机固件"]
+        RUL["TOML / JSON 扩展规则包<br/>rules/embedded_iot.toml"]
+    end
+
+    subgraph JAVA["2. Ghidra 交互工作台 (Java 21)"]
+        PS["ProgramScanner<br/>PIE 基址同步 · Thunk · -O2 尾调用"]
+        SSA["PCodeTaintAnalyzer<br/>HighFunction SSA · 零 Python 依赖"]
+        MRG["Hybrid 双引擎融合器<br/>SSA + VEX 交叉印证提权"]
+        UI["VulnHunterProvider + Highlighter<br/>三色路径高亮 · .gpr 审计书签"]
+    end
+
+    subgraph PY["3. Python 静态与符号执行引擎"]
+        ENG["VulnHunterEngine & rules.py<br/>CFGFast 缓存 · 符号归一化"]
+        VEX["taint.py + detectors.py<br/>VEX 数据流 · 指针生命周期状态机"]
+        Z3["verifier.py (Z3 SMT)<br/>有界符号可行性剪枝"]
+        OUT["sarif.py & vulnhunter CLI<br/>SARIF 2.1.0 · --baseline 增量门禁"]
+    end
+
+    BIN --> PS --> SSA --> MRG --> UI
+    BIN --> ENG
+    RUL --> SSA
+    RUL --> ENG
+    PS <-- "Token 鉴权 stdio JSON-Line 管道" --> ENG
+    ENG --> VEX --> Z3 --> MRG
+    Z3 --> OUT
+```
 
 ![VulnHunter4Ghidra 双引擎混合系统架构图](docs/assets/architecture-light-cn.svg)
 
-Java 插件端自动将 Ghidra 程序的加载基址（`getImageBase()`）同步至 Python 引擎，并通过带随机一次性会话 Token 鉴权的独立 `stdio` 管道通信（彻底消除多开 Ghidra 窗口的端口冲突与本地端口未授权访问风险）。在默认的 **Hybrid 混合模式**下，Ghidra High P-Code SSA 与 `angr` VEX 双引擎独立命中的漏洞会自动标记 `[HYBRID]` 高置信度证据。
+---
 
-## 安装指南
+## 功能对比矩阵与 CWE 检测覆盖
 
-### 环境要求
+### 与同类安全工具对比
 
-- **Ghidra** 11.x+
-- **Java** 21+（用于构建插件）
-- **Python** 3.10+ 且安装 `angr` *（纯 `P-Code SSA Only` 离线模式无需 Python；Hybrid / CLI / Z3 验证需配置）*
+| 能力维度 | **VulnHunter4Ghidra v2.0** | `cwe_checker` | `AppShark`（字节跳动） |
+|---|---|---|---|
+| **核心分析对象** | **原生二进制（`ELF`、`PE`、`Mach-O`、JNI `.so`、裸机固件）** | 原生二进制（批处理无头调用） | Android APK（Java / Dalvik 字节码） |
+| **底层分析引擎** | **Ghidra High P-Code SSA + `angr` VEX + Z3 双引擎融合** | 基于 P-Code 的启发式模式匹配 | Soot / FlowDroid（Jimple IR） |
+| **处理器架构** | **20+ 种 SLEIGH 架构（x86_64、ARM64、MIPS、PPC、RISC-V、MCU）** | 主流 ELF/PE 架构 | 仅 Dalvik / JVM |
+| **误报抑制机制** | **`.rodata` 常量过滤、栈槽区间边界、`p = NULL` 消解与 Z3 死路径剪枝** | 缺乏常量与边界上下文，误报较高 | 规则级 Sanitizer 匹配 |
+| **交互式逆向体验** | **Ghidra 原生停靠工作台、三色路径联动染色、单函数秒级分析与书签** | 仅命令行批处理输出 | 仅命令行批处理输出 |
+| **DevSecOps 门禁** | **OASIS SARIF 2.1.0 `codeFlows` + `--baseline` 差分门禁 + Docker** | JSON / 纯文本输出 | JSON / HTML 报告 |
 
-### 构建 Ghidra 扩展包
+### 支持的 7 类 CWE 漏洞检测器
+
+| CWE 编号 | 漏洞类别 | 默认级别 | 核心检测机制 |
+|---|---|---|---|
+| `CWE-78` | OS 命令注入 | **Critical** | 受污染且非常量的命令字符串流入 `system`、`popen`、`exec*`、`WinExec`、`CreateProcessA` |
+| `CWE-120` | 缓冲区越界拷贝/溢出 | **Critical** | 受污染拷贝源/长度或超界数据写入栈/堆缓冲区（`strcpy`、`memcpy`、`sprintf`、`fgets`、`recv`、`read`） |
+| `CWE-134` | 不可控格式化字符串 | **Critical** | 受污染且非常量的格式串参数流入 `printf`、`sprintf`、`snprintf`、`fprintf`、`syslog` |
+| `CWE-416` | 释放后重用（Use-After-Free） | **Critical** | SSA/VEX 状态机追踪 `free` 后未重新赋值的指针解引用或跨函数传参 |
+| `CWE-415` | 双重释放（Double Free） | **Critical** | SSA/VEX 状态机检测同一指针在无重赋值情况下的重复 `free` / `cfree` / `HeapFree` |
+| `CWE-190` | 整数溢出或回绕 | **High** | 过程内/跨过程受污染整数经算术运算（`Add` / `Mul` / `Shl`）流入 `malloc` / `calloc` / `realloc` / `memcpy` 大小参数 |
+| `CWE-476` | 空指针解引用 | **Medium** | 内存分配返回值（`malloc` / `calloc` / `realloc`）在条件判空前直接解引用或写入 |
+
+---
+
+## 环境要求与安装指南
+
+### 前置依赖
+
+- **Ghidra** `11.x+` 与 **JDK** `21+`（用于构建与运行 Ghidra GUI 插件）
+- **Python** `3.10+` 且安装 `angr>=9.2` *（纯 `P-Code SSA Only` 离线模式无需 Python；`Hybrid` 混合模式、`vulnhunter` CLI 与 Z3 `--verify` 需配置）*
+
+### 1. 构建并安装 Ghidra 扩展包
 
 ```bash
-export GHIDRA_INSTALL_DIR=/path/to/ghidra_11.x
-gradle buildExtension -PGHIDRA_INSTALL_DIR=$GHIDRA_INSTALL_DIR
+git clone https://github.com/overkazaf/VulnHunter4Ghidra.git
+cd VulnHunter4Ghidra
 
-# 安装：在 Ghidra 中通过 File → Install Extensions... 选择 dist/*.zip，或解压至 $GHIDRA_INSTALL_DIR/Extensions/Ghidra
+export GHIDRA_INSTALL_DIR=/path/to/ghidra_11.x
+gradle buildExtension -PGHIDRA_INSTALL_DIR="$GHIDRA_INSTALL_DIR"
+
+# 在 Ghidra 中安装：
+# File → Install Extensions... → Add (+) → 选择 dist/*_VulnHunter4Ghidra.zip
+# 重启 Ghidra 后在 CodeBrowser 中启用：File → Configure → Analysis → VulnHunter4Ghidra
 ```
 
-### 配置 Python 引擎与 CLI
+### 2. 安装 Python 引擎与独立 `vulnhunter` CLI
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
 
-# 验证命令行入口
+# 验证 CLI 命令
 vulnhunter --help
 ```
 
-## 使用方法
+---
 
-### Ghidra 交互式工作台模式
+## 快速开始与实战示例
 
-1. 在 Ghidra CodeBrowser 中打开目标二进制或固件，启用插件（**File → Configure → Analysis → VulnHunter4Ghidra**）。
-2. 在停靠面板 **VulnHunter4Ghidra — Taint & CWE Workbench** 工具栏中：
-   - 选择分析引擎模式：**`Hybrid (P-Code + angr)`**（默认推荐）、**`P-Code SSA Only`**（纯离线/特殊单片机固件）或 **`angr VEX Only`**。
-   - 设置跨函数调用深度 **Depth**、按需勾选 **Z3 Verify**，点击 **Scan & Analyze** 后台运行。
-3. **交互式审计与路径溯源**：
-   - 在 **Findings** 表格中点击任一告警，自动跳转至汇聚点并以蓝（Source）、黄（传播节点）、红（Sink）三色同步高亮反汇编与反编译器视图。
-   - 点击下方 **Taint Path** 树节点可逐跳回溯数据流；右键告警可标记 **`CONFIRMED`** 或 **`FALSE_POSITIVE`**（自动写入 Ghidra Bookmark 随 `.gpr` 保存），或点击 **Export...** 导出 `.sarif` / `.json`。
-   - 在 Listing 或 Decompiler 任意位置右键可执行 **Analyze Current Function**（单函数秒级分析）或将函数/调用点标记为 **Custom Source / Custom Sink / Sanitizer**。
+### 1. Ghidra 交互式工作台流程
 
-### 独立 CLI 与 Docker 模式
+1. 在 **CodeBrowser** 中打开目标二进制或固件镜像，唤出 **VulnHunter4Ghidra — Taint & CWE Workbench** 面板。
+2. 在工作台工具栏选择引擎模式：
+   - **`Hybrid (P-Code + angr)`** *（默认推荐）* — 双引擎交叉验证并自动提权高置信度告警。
+   - **`P-Code SSA Only`** — 纯 Java 离线分析，适用于裸机 ROM 固件或无 Python 环境。
+   - **`angr VEX Only`** — 纯 Python VEX + Z3 分析。
+3. 设置跨函数调用深度 **Depth**、按需勾选 **Z3 Verify**，点击 **Scan & Analyze** 启动后台可取消任务。
+4. 在 **Findings** 表中点击任一告警，自动跳转至 Sink 并在 Listing 与 Decompiler 中同步以蓝（Source）、琥珀黄（传播路径）、红（Sink）三色高亮数据流切片。
+5. 点击 **Taint Path** 树节点逐跳审查；右键告警标记 **`CONFIRMED`** 或 **`FALSE_POSITIVE`**（写入 `.gpr` Bookmark）；或在反编译器中右键标注 **Custom Source / Sink / Sanitizer**，并点击 **Export...** 导出 `.sarif` / `.json`。
+
+### 2. 无头 CLI、Docker 与 DevSecOps CI/CD 门禁
 
 ```bash
-# 快速扫描：识别 Source 与 Sink（可加载自定义固件/业务规则包）
-vulnhunter scan ./target_binary --rules rules/embedded_iot.toml
+# 1. 加载嵌入式/IoT 扩展规则包快速枚举 Source 与 Sink
+vulnhunter scan ./firmware.elf --rules rules/embedded_iot.toml
 
-# 完整污点与指针生命周期分析 + Z3 符号可行性验证
+# 2. 执行跨函数污点 + 指针生命周期分析，并开启 Z3 符号可行性验证
 vulnhunter taint ./target_binary --depth 8 --verify
 
-# 导出符合 GitHub Code Scanning / DefectDojo 标准的 SARIF 2.1.0 报告
+# 3. 导出含完整 codeFlows 的 OASIS SARIF 2.1.0 报告（对接 GitHub Code Scanning / DefectDojo）
 vulnhunter report ./target_binary --verify --format sarif -o vulnhunter.sarif
 
-# 增量基线门禁：屏蔽存量基线告警，仅在新增 High/Critical 漏洞时返回退出码 1 阻断流水线
-vulnhunter report ./target_binary --baseline baseline.sarif --fail-on high --json
+# 4. 增量基线门禁：屏蔽存量基线告警，仅在新增 High/Critical 漏洞时返回退出码 1 阻断流水线
+vulnhunter report ./target_binary --baseline baseline.sarif --fail-on high --min-confidence medium --json
 
-# 使用 Docker 容器运行扫描
+# 5. 使用 Docker 容器化运行
 docker build -t vulnhunter .
-docker run --rm -v "$PWD:/workspace" vulnhunter report /workspace/target_binary --format sarif
+docker run --rm -v "$PWD:/workspace" vulnhunter report /workspace/target_binary --verify --format sarif
 ```
 
-**退出码说明**（便于 CI 门禁集成）：
-
-| 退出码 | 含义 |
+| CLI 退出码 | 含义 |
 |---|---|
-| `0` | 通过（经 `--baseline` 过滤后无触发 `--fail-on` 阈值的告警） |
-| `1` | 检出触发门禁阈值的潜在漏洞 |
-| `2` | 分析或运行异常 |
+| `0` | 检查通过 — 经 `--baseline` 与 `--min-confidence` 过滤后无达到 `--fail-on` 阈值的漏洞 |
+| `1` | 检出触发门禁阻断阈值的新增或高危漏洞 |
+| `2` | 分析异常或运行时错误 |
 
-**JSON 输出示例：**
-
-```json
-{
-  "binary": "./target_binary",
-  "arch": "AMD64",
-  "base_addr": "0x400000",
-  "functions_scanned": 142,
-  "total_sources": 23,
-  "total_sinks": 18,
-  "taint_paths": 2,
-  "findings_count": 2,
-  "suppressed_by_baseline": 0,
-  "findings": [
-    {
-      "finding_id": 1,
-      "fingerprint": "9f82c10e4a7b31d2",
-      "cwe": "CWE-78",
-      "severity": "critical",
-      "confidence": "high",
-      "verified": true,
-      "title": "command_injection: system in handle_cgi",
-      "description": "User-controlled data from Call to fgets() flows to system() at 0x401234",
-      "evidence": [
-        "VEX data-flow confirmed taint in system() arg [0]",
-        "Z3 symbolic feasibility verified (satisfiable path constraints)"
-      ],
-      "taint_path": {
-        "source": { "address": "0x401190", "func_name": "handle_cgi", "source_type": "fgets" },
-        "sink": { "address": "0x401234", "func_name": "handle_cgi", "callee_name": "system", "cwe": "CWE-78" },
-        "path_addrs": ["0x401180", "0x401220"],
-        "path_funcs": ["handle_cgi"],
-        "path_length": 2,
-        "confidence": "high"
-      }
-    }
-  ],
-  "severity_summary": { "critical": 2 }
-}
-```
-
-### CI/CD 集成（GitHub Code Scanning + 增量基线门禁）
+**GitHub Actions SARIF 上传与增量门禁配置示例：**
 
 ```yaml
-- name: Binary CWE Scan & SARIF Upload
+- name: Binary CWE Scan & Differential Gate
   run: |
     pip install .
     vulnhunter report ./build/app --verify --format sarif -o vulnhunter.sarif
     vulnhunter report ./build/app --baseline .sec/baseline.sarif --fail-on high
 
-- name: Upload SARIF to GitHub Security
+- name: Upload SARIF 2.1.0 to GitHub Security
   if: always()
   uses: github/codeql-action/upload-sarif@v3
   with:
@@ -152,102 +188,65 @@ docker run --rm -v "$PWD:/workspace" vulnhunter report /workspace/target_binary 
 
 ---
 
-## 准确率与召回率基准评测（Benchmark Scorecard）
+## 准确率与召回率基准评测
 
-项目内置对标 NIST Juliet 风格的 7 类 CWE 正负样本原生编译基准套件（`python -m benchmark.run_benchmark --opt all`），同时覆盖未优化（`-O0`）与高阶发布优化（`-O2`，含尾调用跳转优化与寄存器提升）：
+项目内置对标 NIST Juliet 风格的 7 类 CWE 正负样本原生编译评测套件（`python -m benchmark.run_benchmark --opt all`），同时覆盖未优化（`-O0`）与发布级优化（`-O2`，含尾调用跳转与寄存器提升），并配有 **71 项单元与二进制集成测试**（`pytest -v`）：
 
 | 编译优化级别 | 漏洞样本 (`bad_*`) | 修复样本 (`good_*`) | 真正例 (TP) | 误报 (FP) | 准确率 (Precision) | 召回率 (Recall) | F1 分数 |
 |---|---|---|---|---|---|---|---|
-| `clang -O0`（开启 Z3 验证） | 7 | 7 | 7 | 0 | **100.0%** | **100.0%** | **100.0%** |
+| `clang -O0`（开启 Z3 `--verify`） | 7 | 7 | 7 | 0 | **100.0%** | **100.0%** | **100.0%** |
 | `clang -O2`（含尾调用与寄存器优化） | 7 | 7 | 7 | 0 | **100.0%** | **100.0%** | **100.0%** |
 
 ---
 
-## 与其他工具对比
+## 项目目录结构
 
-### VulnHunter4Ghidra vs. AppShark（字节跳动）
-
-[AppShark](https://github.com/niceas/appshark) 面向 Android Java/Kotlin 字节码污点分析。审计含 JNI 原生库的 Android 应用时，可用 AppShark 扫描 Java 层、用 VulnHunter4Ghidra 审计 `.so` 原生库，实现全栈覆盖：
-
-| | VulnHunter4Ghidra | AppShark |
-|---|---|---|
-| **分析目标** | 原生二进制（`ELF`、`PE`、`Mach-O`、`.so`、固件镜像） | Android APK（Java/Dalvik 字节码） |
-| **分析层次** | 机器码 / 反编译器 High P-Code SSA & VEX IR | Java 源码 / Jimple IR |
-| **分析引擎** | 双引擎混合：Ghidra High P-Code SSA + angr VEX + Z3 | Soot / FlowDroid（基于 Jimple） |
-| **架构支持** | 20+ 种（x86、x64、ARM/AArch64、MIPS、PowerPC、RISC-V 等） | 仅支持 Dalvik |
-| **无符号二进制支持** | 支持 — 无需调试符号即可分析 | 不适用（依赖类元数据） |
-| **交互界面** | Ghidra 可停靠工作台 + 路径高亮 + Bookmark 审计闭环 | 仅批处理命令行 |
-| **CI/CD 模式** | CLI 与 Docker（`SARIF 2.1.0`、JSON、`--baseline` 差分门禁） | CLI 配合 JSON 规则 |
-| **开源协议** | Apache 2.0 | Apache 2.0 |
-
-### VulnHunter4Ghidra vs. cwe_checker
-
-| | VulnHunter4Ghidra | cwe_checker |
-|---|---|---|
-| **分析方法** | High P-Code SSA + VEX 真实数据流污点 + 指针生命周期状态机 | 基于 IR 的启发式模式匹配 |
-| **Ghidra 集成** | 原生交互式工作台、单函数右键秒级分析、自定义规则标注 | 仅外部 CLI（调用 Ghidra Headless） |
-| **误报抑制** | 自动排除 `.rodata` 常量格式串/命令、安全定长拷贝与 `p = NULL` 消解 | 缺乏跨流常量与边界上下文，误报较高 |
-| **符号验证** | 内置 Z3 路径约束可行性验证（`--verify`），自动剪除死分支 | 无 |
-| **报告与门禁** | 标准 SARIF 2.1.0 `codeFlows` + `--baseline` 存量基线差分门禁 | JSON / 文本批量输出 |
+```text
+VulnHunter4Ghidra/
+├── .github/workflows/ci.yml                 # GitHub Actions 自动化测试与 7-CWE 基准门禁
+├── benchmark/run_benchmark.py               # 成对 bad_*/good_* 7-CWE (-O0 & -O2) 评测脚本
+├── docs/                                    # GitHub Pages 展示主页与 SVG 系统架构图
+├── python/vulnhunter4ghidra_engine/
+│   ├── cli.py                               # 独立 `vulnhunter` CLI（scan / taint / report）
+│   ├── detectors.py                         # 有状态 CWE-415/416/476/190/120 语义检测器
+│   ├── engine.py                            # PIE 基址对齐、CFGFast 缓存与分析编排器
+│   ├── models.py                            # Source、Sink、TaintPath、VulnFinding 与置信度模型
+│   ├── protocol.py & server.py              # Token 鉴权 stdio / TCP JSON-line RPC 服务端
+│   ├── rules.py                             # 符号归一化与 TOML/JSON 可扩展规则注册表
+│   ├── sarif.py                             # OASIS SARIF 2.1.0 导出与 SHA-256 基线指纹对比
+│   ├── sources.py & sinks.py                # Source 与 Sink 识别规则库
+│   ├── taint.py                             # VEX 寄存器/栈槽与 -O2 尾调用数据流污点引擎
+│   └── verifier.py                          # 有界 Z3 符号路径可行性验证器
+├── rules/embedded_iot.toml                  # 嵌入式 / IoT 固件自定义规则包示例
+├── src/main/java/vulnhunter4ghidra/
+│   ├── VulnHunter4GhidraPlugin.java         # 双引擎混合编排与后台可取消 Task 管理
+│   ├── actions/                             # 全量扫描、单函数分析与自定义 Source/Sink/Sanitizer 动作
+│   ├── engine/                              # EngineManager（按窗口隔离 stdio）与 EngineProtocol
+│   ├── highlight/TaintPathHighlighter.java  # 反汇编与反编译器三色路径高亮器
+│   ├── pcode/PCodeTaintAnalyzer.java        # 原生 Ghidra HighFunction SSA 污点与生命周期引擎
+│   └── ui/                                  # VulnHunterProvider 工作台面板与 ProgramScanner
+├── test/                                    # 71 项单测、stdio IPC、Z3、SARIF 与编译二进制测试
+├── Dockerfile                               # 容器化无头扫描镜像
+├── build.gradle                             # Ghidra 扩展 Gradle 构建脚本
+└── pyproject.toml                           # Python 包配置与 `vulnhunter` CLI 入口定义
+```
 
 ---
 
-## 支持的漏洞类型
+## overkazaf Ghidra 安全工具矩阵（Security Suite）
 
-| CWE | 类型 | 默认级别 | 检测机制 |
+VulnHunter4Ghidra 是开源 **overkazaf Ghidra Security Suite** 的核心组件之一，五款工具协同构成覆盖“反混淆 → 类型重建 → 漏洞挖掘 → Fuzz 驱动生成 → 符号求解”的完整二进制安全分析闭环：
+
+| 项目 | 分析阶段 | 核心能力 | 链接 |
 |---|---|---|---|
-| `CWE-78` | OS 命令注入 | Critical | 受污染且非常量的命令参数流入 `system`, `popen`, `exec*`, `WinExec`, `CreateProcessA` |
-| `CWE-120` | 缓冲区溢出 | Critical | 受污染拷贝源/长度或超界常量写入栈/堆缓冲区（`strcpy`, `memcpy`, `sprintf`, `fgets`, `recv`, `read`） |
-| `CWE-134` | 格式化字符串 | Critical | 受污染且非常量的格式串实参流入 `printf`, `sprintf`, `snprintf`, `fprintf`, `syslog` |
-| `CWE-416` | 释放后重用 (UAF) | Critical | VEX/SSA 状态机追踪 `free` 后未重赋值的指针解引用或跨调用传参 |
-| `CWE-415` | 双重释放 | Critical | VEX/SSA 状态机追踪同一指针无重赋值的重复 `free`/`cfree`/`HeapFree` |
-| `CWE-190` | 整数溢出 | High | 过程内/跨函数受污染整数经算术运算（`Add`/`Mul`/`Shl`）流入 `malloc`/`calloc`/`realloc`/`memcpy` 大小参数 |
-| `CWE-476` | 空指针解引用 | Medium | 内存分配返回值（`malloc`/`calloc`/`realloc`）在条件判空前直接解引用或写入 |
+| **[D810G](https://github.com/overkazaf/D810G)** | 反混淆还原 | OLLVM/Tigress 控制流平坦化还原、96 条 Z3 验证 MBA 化简规则、不透明谓词与虚假控制流消除、字符串解密与 VM 分析 | [GitHub](https://github.com/overkazaf/D810G) · [文档站](https://overkazaf.github.io/D810G/) |
+| **[Structor4Ghidra](https://github.com/overkazaf/Structor4Ghidra)** | 类型与类重建 | 纯 Java High P-Code SSA 跨过程超 4 KB 结构体、联合体、数组与 `-fno-rtti` 剥离符号 C++ 虚表/继承层级恢复 | [GitHub](https://github.com/overkazaf/Structor4Ghidra) · [文档站](https://overkazaf.github.io/Structor4Ghidra/) |
+| **[VulnHunter4Ghidra](https://github.com/overkazaf/VulnHunter4Ghidra)** *(当前仓库)* | 污点与漏洞挖掘 | 融合 High P-Code SSA 与 `angr` VEX/Z3 的二进制 CWE 漏洞扫描器、指针生命周期状态机、SARIF 2.1.0 与 `--baseline` 增量门禁 | [GitHub](https://github.com/overkazaf/VulnHunter4Ghidra) · [文档站](https://overkazaf.github.io/VulnHunter4Ghidra/) |
+| **[FuzzGen4Ghidra](https://github.com/overkazaf/FuzzGen4Ghidra)** | Fuzz 驱动合成 | 基于 `angr` 四维目标评分与 Ghidra 类型恢复，自动生成支持 Android NDK、JNI 桩与本地符号偏移解析的 AFL++ / libFuzzer C Harness | [GitHub](https://github.com/overkazaf/FuzzGen4Ghidra) · [文档站](https://overkazaf.github.io/FuzzGen4Ghidra/) |
+| **[Ponce4Ghidra](https://github.com/overkazaf/Ponce4Ghidra)** | 符号与混合执行 | 一键符号化 `argv` / 函数参数 / 寄存器 / 内存、Find/Avoid 路径引导，基于 `angr` + `Triton` 双后端与 Z3 交互式求解约束 | [GitHub](https://github.com/overkazaf/Ponce4Ghidra) · [文档站](https://overkazaf.github.io/Ponce4Ghidra/) |
 
-## 开发与测试
-
-```bash
-# 运行全部 Python 单测、stdio 鉴权协议、SARIF 与真实编译二进制测试（共 71 项）
-pytest -v
-
-# 运行 -O0 与 -O2 双优化等级 7-CWE 基准评测
-python -m benchmark.run_benchmark --opt all
-
-# 构建 Ghidra 扩展包
-gradle buildExtension -PGHIDRA_INSTALL_DIR=$GHIDRA_INSTALL_DIR
-```
-
-### 项目结构
-
-```
-VulnHunter4Ghidra/
-├── src/main/java/vulnhunter4ghidra/
-│   ├── VulnHunter4GhidraPlugin.java       # 双引擎混合编排与后台 Task 管理
-│   ├── pcode/PCodeTaintAnalyzer.java      # 原生 Ghidra High P-Code SSA 污点与生命周期分析器
-│   ├── ui/
-│   │   ├── VulnHunterProvider.java        # 可停靠 Findings/Sources/Sinks 交互式工作台
-│   │   └── ProgramScanner.java            # Thunk 与 -O2 尾调用元数据提取器
-│   ├── highlight/TaintPathHighlighter.java# Listing 与 Decompiler 路径染色服务
-│   ├── engine/
-│   │   ├── EngineProtocol.java            # 带 Token 鉴权的 JSON-line RPC 协议
-│   │   └── EngineManager.java             # 按实例隔离的 stdio Python 进程管理器
-│   └── actions/                           # 全量扫描、右键单函数分析与自定义节点标注动作
-├── python/vulnhunter4ghidra_engine/
-│   ├── models.py                          # Source, Sink, TaintPath, VulnFinding, Confidence 模型
-│   ├── rules.py                           # 符号归一化与 TOML/JSON 可扩展规则注册表
-│   ├── sources.py / sinks.py              # Source 与 Sink 识别
-│   ├── taint.py                           # VEX 寄存器/栈槽与 -O2 尾调用数据流引擎
-│   ├── detectors.py                       # 有状态 CWE-415/416/476/190/120 语义检测器
-│   ├── verifier.py                        # 有界 Z3 符号路径可行性验证器
-│   ├── sarif.py                           # OASIS SARIF 2.1.0 导出与基线指纹加载器
-│   ├── engine.py / server.py / cli.py     # 核心编排、stdio/TCP 服务端与独立 CLI
-├── rules/embedded_iot.toml                # 嵌入式/IoT 固件扩展规则包示例
-├── benchmark/run_benchmark.py             # 7-CWE (-O0 & -O2) 准确率/召回率基准评测套件
-├── test/                                  # 71 项单测、IPC、SARIF 与原生二进制集成测试
-├── Dockerfile                             # 容器化扫描镜像定义
-└── .github/workflows/ci.yml               # GitHub Actions 自动化测试与基准门禁
-```
+---
 
 ## 开源协议
 
-Apache License 2.0
+本项目基于 **Apache License 2.0** 开源（详见 [`Module.manifest`](./Module.manifest) 与 [`pyproject.toml`](./pyproject.toml)）。

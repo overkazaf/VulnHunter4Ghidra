@@ -1,150 +1,185 @@
+<div align="center">
+
 # VulnHunter4Ghidra
 
-**Hybrid High P-Code SSA & angr VEX/Z3 vulnerability detection and taint analysis workbench for native binaries.**
+**Hybrid High P-Code SSA & angr VEX/Z3 Binary Vulnerability Detection and Taint Analysis Workbench for Ghidra & CI/CD**
 
-[中文文档](README_CN.md) · [Interactive Architecture & Docs Site (GitHub Pages)](https://overkazaf.github.io/VulnHunter4Ghidra/)
+[English](./README.md) | [简体中文](./README_CN.md) · [🌐 Live Documentation & Showcase](https://overkazaf.github.io/VulnHunter4Ghidra/)
+
+[![Stars](https://img.shields.io/github/stars/overkazaf/VulnHunter4Ghidra?style=flat-square&color=10b981)](https://github.com/overkazaf/VulnHunter4Ghidra/stargazers)
+[![Ghidra](https://img.shields.io/badge/Ghidra-11.x%2B-bf360c?style=flat-square)](https://ghidra-sre.org/)
+[![Language](https://img.shields.io/badge/Java_21%2B_%7C_Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](./pyproject.toml)
+[![Engines](https://img.shields.io/badge/Engines-High_P--Code_SSA_%2B_angr_VEX_%2B_Z3-0ea5e9?style=flat-square)](#architecture--analysis-pipeline)
+[![Tests](https://img.shields.io/badge/Tests-71_Passed_%7C_100%25_F1_(--O0_%26_--O2)-10b981?style=flat-square)](#benchmark-scorecard)
+[![SARIF](https://img.shields.io/badge/SARIF-2.1.0_DevSecOps_Gate-f59e0b?style=flat-square)](#headless-cli-docker--devsecops-cicd)
+[![Docs](https://img.shields.io/badge/Docs-GitHub_Pages-38bdf8?style=flat-square)](https://overkazaf.github.io/VulnHunter4Ghidra/)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square)](./Module.manifest)
+
+</div>
 
 ---
 
-VulnHunter4Ghidra uncovers memory corruption, pointer lifecycle, integer overflow, and injection vulnerabilities in compiled native binaries (`ELF`, `PE`, `Mach-O`, `.so`, `.dylib`, raw firmware). It runs both as an interactive **Ghidra Workbench** (fusing Ghidra Decompiler High P-Code SSA with Python `angr` VEX + Z3) and as a headless **SARIF 2.1.0 CLI / Docker scanner** for DevSecOps CI/CD gates.
+**VulnHunter4Ghidra** uncovers memory corruption, pointer lifecycle bugs, integer overflows, and command/format-string injection vulnerabilities in compiled native binaries (`ELF`, `PE`, `Mach-O`, Android JNI `.so`, `.dylib`, and raw stripped firmware). Inspired by enterprise taint and static analyzers (`Semgrep`, `cwe_checker`, `angr`, `AppShark`), it operates both as an **interactive Ghidra CodeBrowser Workbench** (fusing Ghidra Decompiler `HighFunction` P-Code SSA with Python `angr` VEX IR + Z3 SMT) and as a **standalone `vulnhunter` CLI / Docker scanner** emitting OASIS **SARIF 2.1.0** with differential `--baseline` CI/CD gating.
 
-## Key Features
+---
 
-- **Hybrid Dual-Engine Architecture (Ghidra High P-Code SSA + angr VEX/Z3)** — fuses Ghidra Decompiler's native `HighFunction` SSA def-use analyzer (supporting all 20+ Ghidra SLEIGH processors, raw firmware dumps, and zero-Python offline mode) with Python `angr` VEX IR + Z3 verification
-- **Optimization-Resilient (`-O0` to `-O2`/`-Os`) Taint Analysis** — tracks register, stack-slot, buffer, inter-procedural argument/return, and `-O2` tail-call (`jmp`/`b` jumpout) data flows while filtering read-only constant format/command literals and bounded stack copies
-- **Stateful Pointer & Arithmetic CWE Detectors** — dedicated VEX & SSA state machines for Use-After-Free (`CWE-416`, recognizing `p = NULL` and reallocation sanitization), Double Free (`CWE-415`), Unchecked NULL Dereference (`CWE-476`), Integer Overflow to Allocation/Copy (`CWE-190`), and Stack Frame OOB Write (`CWE-120`)
-- **Z3 Symbolic Feasibility Verification** — bounded symbolic reachability (`--verify`) confirms satisfiable path constraints (`verified: true`) and prunes contradictory dead branches
-- **Interactive Ghidra Workbench** — dockable `Findings` / `Sources` / `Sinks` tables, step-by-step `Taint Path` tree with one-click Listing/Decompiler navigation, `ColorizingService` path highlighting, background cancellable `Task` execution, and `Bookmark` triage persistence (`CONFIRMED` / `FALSE_POSITIVE`)
-- **Extensible Rule Packs** — load custom `.toml` / `.json` Source, Sink, and Sanitizer rules (see `rules/embedded_iot.toml`) or mark custom nodes via right-click in Ghidra's Listing or Decompiler
-- **DevSecOps & SARIF 2.1.0 Ready** — exports OASIS SARIF 2.1.0 (`--format sarif`) with `codeFlows` and `security-severity` for GitHub Code Scanning / DefectDojo, plus `--baseline` differential CI gating and `--fail-on` severity thresholds
+## Key Highlights & Differentiators
 
-## Architecture
+- **Hybrid Dual-IR Engine (`High P-Code SSA ∩ angr VEX`)** — Runs Ghidra Decompiler's native `PCodeTaintAnalyzer` (supporting all 20+ SLEIGH CPU architectures, headerless MCU ROM dumps, and zero-Python offline mode) alongside Python `angr` VEX + Z3. Findings independently confirmed by both IR engines are automatically promoted to `[HYBRID]` high confidence.
+- **Optimization-Resilient (`-O0` to `-O2` / `-Os`) Data-Flow Taint** — Unifies `rsp` / `rbp` stack-frame coordinates, tracks interprocedural arguments/returns and `-O2` tail-call jumpouts (`jmp` / `b`), propagates taint across string/numeric helpers (`snprintf`, `atoi`, `strdup`), and suppresses hardcoded `.rodata` format/command constants and bounded stack copies.
+- **Stateful Pointer Lifecycle & Arithmetic CWE Machines** — Dedicated SSA & VEX state machines for Use-After-Free (`CWE-416`, recognizing `p = NULL` and reallocation sanitization with zero false positives on clean `free`), Double Free (`CWE-415`), Unchecked NULL Dereference (`CWE-476`), Integer Overflow to Allocation/Copy (`CWE-190`), and Stack Frame OOB Write (`CWE-120`).
+- **Bounded Z3 Symbolic Feasibility Verifier (`--verify`)** — Hooks external PLT and Mach-O import stubs with symbolic summaries and checks path satisfiability via `SimulationManager` + Z3 (`verified: true`), pruning contradictory dead branches before reporting.
+- **Isolated Token-Authenticated `stdio` IPC** — `EngineManager` spawns a dedicated `--stdio` Python subprocess per Ghidra window with a 128-bit session token, PIE `getImageBase()` alignment, and `fd 1 -> stderr` native stdout isolation (zero TCP port collisions or unauthorized local socket exposure).
+- **Interactive Triage & Extensible Rule Packs** — Dockable `Findings` / `Sources` / `Sinks` tables, hop-by-hop `Taint Path` tree with one-click navigation, 3-color Listing/Decompiler `TaintPathHighlighter`, `.gpr` `Bookmark` persistence (`CONFIRMED` / `FALSE_POSITIVE`), and hot-reloadable `.toml` / `.json` rules (`rules/embedded_iot.toml`).
 
-![VulnHunter4Ghidra Hybrid Architecture](docs/assets/architecture-light.svg)
+---
 
-The Java plugin aligns Ghidra's image base (`getImageBase()`) with the Python engine over an isolated, session-token-authenticated `stdio` JSON-line pipe (eliminating TCP port collisions across multiple Ghidra instances and preventing unauthorized local socket access). In **Hybrid Mode**, findings confirmed independently by both Ghidra High P-Code SSA and `angr` VEX are automatically promoted to high confidence with merged evidence.
+## Architecture & Analysis Pipeline
 
-## Installation
+```mermaid
+flowchart LR
+    subgraph IN["1. Binary & Rule Inputs"]
+        BIN["ELF · PE · Mach-O<br/>Android JNI .so · Raw Firmware"]
+        RUL["TOML / JSON Rule Packs<br/>rules/embedded_iot.toml"]
+    end
+
+    subgraph JAVA["2. Ghidra Workbench (Java 21)"]
+        PS["ProgramScanner<br/>PIE Base · Thunks · -O2 Tail-Calls"]
+        SSA["PCodeTaintAnalyzer<br/>HighFunction SSA · Zero-Python"]
+        MRG["Hybrid Fusion Merger<br/>SSA + VEX Cross-Confirm"]
+        UI["VulnHunterProvider + Highlighter<br/>3-Color Slice · .gpr Bookmarks"]
+    end
+
+    subgraph PY["3. Python Static & Symbolic Engine"]
+        ENG["VulnHunterEngine & rules.py<br/>CFGFast Cache · Symbol Norm"]
+        VEX["taint.py + detectors.py<br/>VEX Data-Flow · Lifecycle Machines"]
+        Z3["verifier.py (Z3 SMT)<br/>Bounded Feasibility Pruning"]
+        OUT["sarif.py & vulnhunter CLI<br/>SARIF 2.1.0 · --baseline CI Gate"]
+    end
+
+    BIN --> PS --> SSA --> MRG --> UI
+    BIN --> ENG
+    RUL --> SSA
+    RUL --> ENG
+    PS <-- "Authenticated stdio JSON-Line Pipe" --> ENG
+    ENG --> VEX --> Z3 --> MRG
+    Z3 --> OUT
+```
+
+![VulnHunter4Ghidra Hybrid System Architecture](docs/assets/architecture-light.svg)
+
+---
+
+## Feature Matrix & Supported CWE Classes
+
+### Ecosystem Comparison
+
+| Capability | **VulnHunter4Ghidra v2.0** | `cwe_checker` | `AppShark` (ByteDance) |
+|---|---|---|---|
+| **Target Artifacts** | **Native binaries (`ELF`, `PE`, `Mach-O`, JNI `.so`, firmware)** | Native binaries (batch headless) | Android APK (Java / Dalvik bytecode) |
+| **Analysis Engine** | **Hybrid Ghidra High P-Code SSA + `angr` VEX + Z3** | P-Code pattern heuristics | Soot / FlowDroid (Jimple IR) |
+| **Architectures** | **20+ SLEIGH CPUs (x86_64, ARM64, MIPS, PPC, RISC-V, MCUs)** | Major ELF/PE ISAs | Dalvik / JVM only |
+| **False-Positive Control** | **`.rodata` constant filter, stack-slot bounds, `p = NULL` & Z3 pruning** | Limited constant/bounds context | Sanitizer rule matching |
+| **Interactive Reverse UI** | **Dockable Ghidra workbench, 3-color path highlight & Bookmarks** | Batch CLI output only | Batch CLI output only |
+| **DevSecOps CI/CD Gate** | **OASIS SARIF 2.1.0 `codeFlows` + `--baseline` diff gate + Docker** | JSON / plain text | JSON / HTML report |
+
+### Supported CWE Vulnerability Detectors
+
+| CWE | Vulnerability Class | Default Severity | Detection Mechanism |
+|---|---|---|---|
+| `CWE-78` | OS Command Injection | **Critical** | Tainted non-constant command buffer reaching `system`, `popen`, `exec*`, `WinExec`, `CreateProcessA` |
+| `CWE-120` | Buffer Copy Without Checking Size | **Critical** | Tainted copy/length or oversized write into stack/heap buffer (`strcpy`, `memcpy`, `sprintf`, `fgets`, `recv`, `read`) |
+| `CWE-134` | Uncontrolled Format String | **Critical** | Tainted non-constant format string argument in `printf`, `sprintf`, `snprintf`, `fprintf`, `syslog` |
+| `CWE-416` | Use-After-Free (UAF) | **Critical** | Stateful SSA/VEX tracking of pointer dereference or argument reuse after `free` without reassignment |
+| `CWE-415` | Double Free | **Critical** | Stateful SSA/VEX detection of repeated `free` / `cfree` / `HeapFree` without intervening reassignment |
+| `CWE-190` | Integer Overflow or Wraparound | **High** | Intra/interprocedural tainted integer arithmetic (`Add` / `Mul` / `Shl`) sizing `malloc` / `calloc` / `realloc` / `memcpy` |
+| `CWE-476` | NULL Pointer Dereference | **Medium** | Allocator return (`malloc` / `calloc` / `realloc`) dereferenced or written prior to conditional NULL guard |
+
+---
+
+## Prerequisites & Installation
 
 ### Prerequisites
 
-- **Ghidra** 11.x+
-- **Java** 21+ (for building the Ghidra extension)
-- **Python** 3.10+ with `angr` *(optional in `P-Code SSA Only` mode; required for Hybrid / CLI / Z3)*
+- **Ghidra** `11.x+` and **JDK** `21+` (for building and running the Ghidra GUI extension)
+- **Python** `3.10+` with `angr>=9.2` *(optional in `P-Code SSA Only` mode; required for `Hybrid` mode, `vulnhunter` CLI, and Z3 `--verify`)*
 
-### Build Ghidra Extension
+### 1. Build & Install the Ghidra Extension
 
 ```bash
-export GHIDRA_INSTALL_DIR=/path/to/ghidra_11.x
-gradle buildExtension -PGHIDRA_INSTALL_DIR=$GHIDRA_INSTALL_DIR
+git clone https://github.com/overkazaf/VulnHunter4Ghidra.git
+cd VulnHunter4Ghidra
 
-# Install: File → Install Extensions... in Ghidra, or extract dist/*.zip to $GHIDRA_INSTALL_DIR/Extensions/Ghidra
+export GHIDRA_INSTALL_DIR=/path/to/ghidra_11.x
+gradle buildExtension -PGHIDRA_INSTALL_DIR="$GHIDRA_INSTALL_DIR"
+
+# Install in Ghidra:
+# File → Install Extensions... → Add (+) → select dist/*_VulnHunter4Ghidra.zip
+# Restart Ghidra, then enable in CodeBrowser: File → Configure → Analysis → VulnHunter4Ghidra
 ```
 
-### Python Engine & CLI Setup
+### 2. Install the Python Engine & Standalone `vulnhunter` CLI
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
 
-# Verify CLI
+# Verify CLI installation
 vulnhunter --help
 ```
 
-## Usage
+---
 
-### Ghidra Workbench Mode
+## Quickstart & Real Usage Examples
 
-1. Open a target binary or firmware image in Ghidra's CodeBrowser and enable **VulnHunter4Ghidra** (**File → Configure → Analysis**).
-2. In the **VulnHunter4Ghidra — Taint & CWE Workbench** dockable panel:
-   - Choose Engine Mode: **`Hybrid (P-Code + angr)`** (default), **`P-Code SSA Only`** (offline / exotic MCUs), or **`angr VEX Only`**.
-   - Adjust inter-procedural **Depth**, toggle **Z3 Verify**, and click **Scan & Analyze**.
-3. **Interactive Triage & Navigation**:
-   - Select any row in **Findings** to jump to the sink and highlight `Source` (blue), `Path` (amber), and `Sink` (red) in both Listing and Decompiler.
-   - Click any hop in the **Taint Path** tree to step through the data flow.
-   - Right-click a finding to mark **`CONFIRMED`** or **`FALSE_POSITIVE`** (persisted into the `.gpr` database via Ghidra Bookmarks), or click **Export...** to save `.sarif` / `.json`.
-   - Right-click any instruction or function in the Listing or Decompiler to run **Analyze Current Function** or mark a **Custom Source / Custom Sink / Sanitizer**.
+### 1. Interactive Ghidra Workbench Mode
 
-### Standalone CLI & Docker Mode
+1. Open a binary or firmware dump in **CodeBrowser** and open **VulnHunter4Ghidra — Taint & CWE Workbench**.
+2. Select the engine mode on the toolbar:
+   - **`Hybrid (P-Code + angr)`** *(default)* — Cross-verifies Ghidra SSA and `angr` VEX findings.
+   - **`P-Code SSA Only`** — 100% offline Java analysis for raw MCU firmware or Python-free workstations.
+   - **`angr VEX Only`** — Pure Python VEX + Z3 execution.
+3. Configure interprocedural **Depth**, toggle **Z3 Verify**, and click **Scan & Analyze**.
+4. Click any row in **Findings** to jump to the sink and highlight `Source` (blue), `Propagation` (amber), and `Sink` (red) in both Listing and Decompiler.
+5. Step through hops in the **Taint Path** tree, right-click findings to persist **`CONFIRMED`** or **`FALSE_POSITIVE`** Ghidra Bookmarks, mark **Custom Source / Sink / Sanitizer** nodes in the Decompiler, or click **Export...** to save `.sarif` / `.json`.
+
+### 2. Headless CLI, Docker & DevSecOps CI/CD
 
 ```bash
-# Quick scan: identify sources and sinks (with optional custom firmware/API rules)
-vulnhunter scan ./target_binary --rules rules/embedded_iot.toml
+# 1. Enumerate sources & sinks with custom embedded/IoT firmware rules
+vulnhunter scan ./firmware.elf --rules rules/embedded_iot.toml
 
-# Full taint + stateful CWE lifecycle analysis with Z3 symbolic feasibility verification
+# 2. Full interprocedural taint + lifecycle analysis with Z3 feasibility pruning
 vulnhunter taint ./target_binary --depth 8 --verify
 
-# Export OASIS SARIF 2.1.0 for GitHub Code Scanning / VS Code SARIF Viewer / DefectDojo
+# 3. Export OASIS SARIF 2.1.0 with codeFlows for GitHub Code Scanning / DefectDojo
 vulnhunter report ./target_binary --verify --format sarif -o vulnhunter.sarif
 
-# Differential CI gate: suppress pre-existing baseline findings, fail only on new High/Critical issues
-vulnhunter report ./target_binary --baseline baseline.sarif --fail-on high --json
+# 4. Differential CI gate: mute baseline debt, fail (exit 1) only on NEW High/Critical bugs
+vulnhunter report ./target_binary --baseline baseline.sarif --fail-on high --min-confidence medium --json
 
-# Run via Docker
+# 5. Containerized scan via Docker
 docker build -t vulnhunter .
-docker run --rm -v "$PWD:/workspace" vulnhunter report /workspace/target_binary --format sarif
+docker run --rm -v "$PWD:/workspace" vulnhunter report /workspace/target_binary --verify --format sarif
 ```
 
-**Exit codes** (CI-friendly):
+| CLI Exit Code | Meaning |
+|---|---|
+| `0` | Clean — zero findings at or above `--fail-on` severity after `--baseline` & `--min-confidence` filtering |
+| `1` | Gating vulnerability findings detected |
+| `2` | Fatal analysis or runtime error |
 
-| Code | Meaning |
-|------|---------|
-| `0`  | Clean (no findings matching `--fail-on` threshold after `--baseline` filtering) |
-| `1`  | Gating vulnerability findings detected |
-| `2`  | Analysis or runtime error |
-
-**JSON output example:**
-
-```json
-{
-  "binary": "./target_binary",
-  "arch": "AMD64",
-  "base_addr": "0x400000",
-  "functions_scanned": 142,
-  "total_sources": 23,
-  "total_sinks": 18,
-  "taint_paths": 2,
-  "findings_count": 2,
-  "suppressed_by_baseline": 0,
-  "findings": [
-    {
-      "finding_id": 1,
-      "fingerprint": "9f82c10e4a7b31d2",
-      "cwe": "CWE-78",
-      "severity": "critical",
-      "confidence": "high",
-      "verified": true,
-      "title": "command_injection: system in handle_cgi",
-      "description": "User-controlled data from Call to fgets() flows to system() at 0x401234",
-      "evidence": [
-        "VEX data-flow confirmed taint in system() arg [0]",
-        "Z3 symbolic feasibility verified (satisfiable path constraints)"
-      ],
-      "taint_path": {
-        "source": { "address": "0x401190", "func_name": "handle_cgi", "source_type": "fgets" },
-        "sink": { "address": "0x401234", "func_name": "handle_cgi", "callee_name": "system", "cwe": "CWE-78" },
-        "path_addrs": ["0x401180", "0x401220"],
-        "path_funcs": ["handle_cgi"],
-        "path_length": 2,
-        "confidence": "high"
-      }
-    }
-  ],
-  "severity_summary": { "critical": 2 }
-}
-```
-
-### CI/CD Integration (GitHub Code Scanning + Baseline Gate)
+**GitHub Actions SARIF Upload & Differential Gate:**
 
 ```yaml
-- name: Binary CWE Scan & SARIF Upload
+- name: Binary CWE Scan & Differential Gate
   run: |
     pip install .
     vulnhunter report ./build/app --verify --format sarif -o vulnhunter.sarif
     vulnhunter report ./build/app --baseline .sec/baseline.sarif --fail-on high
 
-- name: Upload SARIF to GitHub Security
+- name: Upload SARIF 2.1.0 to GitHub Security
   if: always()
   uses: github/codeql-action/upload-sarif@v3
   with:
@@ -155,101 +190,63 @@ docker run --rm -v "$PWD:/workspace" vulnhunter report /workspace/target_binary 
 
 ## Benchmark Scorecard
 
-VulnHunter4Ghidra ships with an automated Juliet-style paired `bad_*` / `good_*` native C benchmark corpus (`python -m benchmark.run_benchmark --opt all`) covering all 7 CWE classes under both unoptimized (`-O0`) and release-optimized (`-O2`, including tail-call optimization and register promotion) builds:
+VulnHunter4Ghidra ships with an automated Juliet-style paired `bad_*` / `good_*` native C benchmark suite (`python -m benchmark.run_benchmark --opt all`) spanning all 7 CWE classes across both unoptimized (`-O0`) and release-optimized (`-O2`, including tail-call jumpouts and register promotion) builds, backed by **71 unit & binary integration tests** (`pytest -v`):
 
-| Compiler Level | Vulnerable (`bad_*`) | Patched (`good_*`) | True Positives | False Positives | Precision | Recall | F1 Score |
+| Compiler Optimization | Vulnerable (`bad_*`) | Patched (`good_*`) | True Positives | False Positives | Precision | Recall | F1 Score |
 |---|---|---|---|---|---|---|---|
-| `clang -O0` (with Z3 verify) | 7 | 7 | 7 | 0 | **100.0%** | **100.0%** | **100.0%** |
+| `clang -O0` (with Z3 `--verify`) | 7 | 7 | 7 | 0 | **100.0%** | **100.0%** | **100.0%** |
 | `clang -O2` (tail-calls & reg-alloc) | 7 | 7 | 7 | 0 | **100.0%** | **100.0%** | **100.0%** |
 
 ---
 
-## Comparison with Other Tools
+## Project Layout
 
-### VulnHunter4Ghidra vs. AppShark (ByteDance)
-
-[AppShark](https://github.com/niceas/appshark) is ByteDance's open-source static taint analyzer for Android APKs. For Android apps bundling JNI `.so` libraries, use AppShark on the Java/Kotlin layer and VulnHunter4Ghidra on the native `.so` libraries:
-
-| | VulnHunter4Ghidra | AppShark |
-|---|---|---|
-| **Target** | Native binaries (`ELF`, `PE`, `Mach-O`, `.so`, firmware) | Android APK (Java/Dalvik bytecode) |
-| **Analysis Level** | Machine code / Decompiler SSA & VEX IR | Java / Jimple IR |
-| **Engine** | Hybrid: Ghidra High P-Code SSA + angr VEX + Z3 | Soot / FlowDroid (Jimple-based) |
-| **Architecture** | 20+ (x86, x64, ARM/AArch64, MIPS, PowerPC, RISC-V, ...) | Dalvik only |
-| **Stripped Binary Support** | Yes — works without debug symbols | N/A (requires class metadata) |
-| **Native Code (`.so`)** | Yes — primary target | No — cannot inspect JNI native code |
-| **Interactive UI** | Dockable Ghidra workbench + path highlighting + Bookmarks | Config-driven batch CLI |
-| **CI/CD Mode** | CLI & Docker (`SARIF 2.1.0`, JSON, `--baseline` diff gate) | CLI with JSON rules |
-| **License** | Apache 2.0 | Apache 2.0 |
-
-### VulnHunter4Ghidra vs. cwe_checker
-
-| | VulnHunter4Ghidra | cwe_checker |
-|---|---|---|
-| **Analysis Method** | Hybrid SSA + VEX data-flow taint + pointer lifecycle state machines | IR pattern heuristics |
-| **Ghidra Integration** | Interactive GUI workbench + single-function & custom rule actions | External CLI only (Ghidra headless) |
-| **Constant / Bounds Suppression** | Filters `.rodata` format/cmd literals, bounded copies & `p = NULL` | Limited flow/constant sensitivity |
-| **Symbolic Verification** | Built-in Z3 path feasibility (`--verify`) prunes dead branches | None |
-| **Reporting & Gate** | SARIF 2.1.0 `codeFlows` + `--baseline` regression gate | JSON / plain text |
+```text
+VulnHunter4Ghidra/
+├── .github/workflows/ci.yml                 # Automated pytest & 7-CWE benchmark CI gate
+├── benchmark/run_benchmark.py               # Paired bad_*/good_* 7-CWE (-O0 & -O2) benchmark runner
+├── docs/                                    # GitHub Pages showcase & SVG architecture diagrams
+├── python/vulnhunter4ghidra_engine/
+│   ├── cli.py                               # Standalone `vulnhunter` CLI (scan / taint / report)
+│   ├── detectors.py                         # Stateful CWE-415/416/476/190/120 detectors
+│   ├── engine.py                            # PIE base alignment, CFGFast cache & scan orchestration
+│   ├── models.py                            # Source, Sink, TaintPath, VulnFinding & Confidence models
+│   ├── protocol.py & server.py              # Token-guarded stdio / TCP JSON-line RPC server
+│   ├── rules.py                             # Symbol canonicalization & TOML/JSON RuleRegistry
+│   ├── sarif.py                             # OASIS SARIF 2.1.0 emitter & SHA-256 baseline loader
+│   ├── sources.py & sinks.py                # Source & Sink catalog matchers
+│   ├── taint.py                             # VEX register/stack & -O2 tail-call data-flow engine
+│   └── verifier.py                          # Bounded Z3 symbolic reachability verifier
+├── rules/embedded_iot.toml                  # Sample embedded / IoT custom rule pack
+├── src/main/java/vulnhunter4ghidra/
+│   ├── VulnHunter4GhidraPlugin.java         # Hybrid dual-engine orchestration & background Tasks
+│   ├── actions/                             # Scan, single-function & custom Source/Sink/Sanitizer actions
+│   ├── engine/                              # EngineManager (per-window stdio) & EngineProtocol
+│   ├── highlight/TaintPathHighlighter.java  # 3-color Listing & Decompiler slice colorizer
+│   ├── pcode/PCodeTaintAnalyzer.java        # Native Ghidra HighFunction SSA taint & lifecycle engine
+│   └── ui/                                  # VulnHunterProvider workbench & ProgramScanner
+├── test/                                    # 71 unit, stdio IPC, Z3, SARIF & compiled CWE tests
+├── Dockerfile                               # Containerized headless scanner
+├── build.gradle                             # Ghidra extension Gradle build
+└── pyproject.toml                           # Python package & `vulnhunter` CLI entry point
+```
 
 ---
 
-## Supported Vulnerability Classes
+## overkazaf Ghidra Security Suite
 
-| CWE | Type | Default Severity | Detection Mechanism |
-|-----|------|------------------|---------------------|
-| `CWE-78` | OS Command Injection | Critical | Tainted non-constant command reaching `system`, `popen`, `exec*`, `WinExec`, `CreateProcessA` |
-| `CWE-120` | Buffer Overflow | Critical | Tainted copy/input or oversized constant write into stack/heap buffer (`strcpy`, `memcpy`, `sprintf`, `fgets`, `recv`, `read`) |
-| `CWE-134` | Uncontrolled Format String | Critical | Tainted non-constant format argument in `printf`, `sprintf`, `snprintf`, `fprintf`, `syslog` |
-| `CWE-416` | Use-After-Free | Critical | Stateful VEX/SSA tracking of dereference or call argument reuse after `free` without reassignment |
-| `CWE-415` | Double Free | Critical | Stateful VEX/SSA detection of repeated `free`/`cfree`/`HeapFree` without intervening reassignment |
-| `CWE-190` | Integer Overflow | High | Intra/inter-procedural tainted integer arithmetic (`Add`/`Mul`/`Shl`) sizing `malloc`/`calloc`/`realloc`/`memcpy` |
-| `CWE-476` | NULL Pointer Dereference | Medium | Allocator return (`malloc`/`calloc`/`realloc`) dereferenced or written before conditional NULL check |
+VulnHunter4Ghidra is part of the open-source **overkazaf Ghidra Security Suite** — an end-to-end binary reverse engineering and vulnerability research workflow for Ghidra:
 
-## Development
+| Project | Stage | Core Capability | Links |
+|---|---|---|---|
+| **[D810G](https://github.com/overkazaf/D810G)** | Deobfuscation | OLLVM/Tigress control-flow deflattening, 96 Z3-verified MBA rules, opaque predicate & BCF removal, string decryption, VM analysis | [GitHub](https://github.com/overkazaf/D810G) · [Docs](https://overkazaf.github.io/D810G/) |
+| **[Structor4Ghidra](https://github.com/overkazaf/Structor4Ghidra)** | Type & Class Recovery | Pure-Java High P-Code SSA interprocedural >4 KB struct, union, array & `-fno-rtti` stripped C++ vtable/hierarchy reconstruction | [GitHub](https://github.com/overkazaf/Structor4Ghidra) · [Docs](https://overkazaf.github.io/Structor4Ghidra/) |
+| **[VulnHunter4Ghidra](https://github.com/overkazaf/VulnHunter4Ghidra)** *(this repo)* | Taint & CWE Hunting | Hybrid High P-Code SSA + `angr` VEX/Z3 vulnerability scanner, pointer lifecycle state machines, SARIF 2.1.0 & `--baseline` CI gate | [GitHub](https://github.com/overkazaf/VulnHunter4Ghidra) · [Docs](https://overkazaf.github.io/VulnHunter4Ghidra/) |
+| **[FuzzGen4Ghidra](https://github.com/overkazaf/FuzzGen4Ghidra)** | Fuzz Harness Synthesis | 4-axis `angr` target scoring & automated AFL++ / libFuzzer C harness generation with Android NDK, JNI stubs & local-symbol bias resolution | [GitHub](https://github.com/overkazaf/FuzzGen4Ghidra) · [Docs](https://overkazaf.github.io/FuzzGen4Ghidra/) |
+| **[Ponce4Ghidra](https://github.com/overkazaf/Ponce4Ghidra)** | Symbolic & Concolic Solving | Interactive `argv` / arg / register / memory symbolization, Find/Avoid steering & Z3 constraint solving via `angr` + `Triton` | [GitHub](https://github.com/overkazaf/Ponce4Ghidra) · [Docs](https://overkazaf.github.io/Ponce4Ghidra/) |
 
-```bash
-# Run full Python unit, stdio IPC, SARIF, and native CWE test suite (71 tests)
-pytest -v
-
-# Run 7-CWE multi-optimization (-O0 & -O2) benchmark scorecard
-python -m benchmark.run_benchmark --opt all
-
-# Build Ghidra extension zip
-gradle buildExtension -PGHIDRA_INSTALL_DIR=$GHIDRA_INSTALL_DIR
-```
-
-### Project Structure
-
-```
-VulnHunter4Ghidra/
-├── src/main/java/vulnhunter4ghidra/
-│   ├── VulnHunter4GhidraPlugin.java       # Hybrid orchestration & background Tasks
-│   ├── pcode/PCodeTaintAnalyzer.java      # Native Ghidra High P-Code SSA analyzer
-│   ├── ui/
-│   │   ├── VulnHunterProvider.java        # Dockable Findings/Sources/Sinks workbench
-│   │   └── ProgramScanner.java            # Thunk & -O2 tail-call metadata extractor
-│   ├── highlight/TaintPathHighlighter.java# Listing & Decompiler path colorizer
-│   ├── engine/
-│   │   ├── EngineProtocol.java            # Authenticated JSON-line RPC protocol
-│   │   └── EngineManager.java             # Per-instance stdio Python process manager
-│   └── actions/                           # Full scan, single-function, & custom node actions
-├── python/vulnhunter4ghidra_engine/
-│   ├── models.py                          # Source, Sink, TaintPath, VulnFinding, Confidence
-│   ├── rules.py                           # Symbol normalization & TOML/JSON RuleRegistry
-│   ├── sources.py / sinks.py              # Source & Sink identification
-│   ├── taint.py                           # VEX register/stack & -O2 tail-call taint engine
-│   ├── detectors.py                       # Stateful CWE-415/416/476/190/120 detectors
-│   ├── verifier.py                        # Bounded Z3 symbolic reachability verifier
-│   ├── sarif.py                           # OASIS SARIF 2.1.0 & baseline fingerprint loader
-│   ├── engine.py / server.py / cli.py     # Core orchestration, stdio/TCP server, & CLI
-├── rules/embedded_iot.toml                # Sample embedded/IoT custom rule pack
-├── benchmark/run_benchmark.py             # 7-CWE (-O0 & -O2) Precision/Recall benchmark
-├── test/                                  # 71 unit, IPC, SARIF, & compiled binary tests
-├── Dockerfile                             # Containerized CLI scanner
-└── .github/workflows/ci.yml               # Automated test & benchmark gate
-```
+---
 
 ## License
 
-Apache License 2.0
+Licensed under the **Apache License 2.0** (see [`Module.manifest`](./Module.manifest) and [`pyproject.toml`](./pyproject.toml)).
